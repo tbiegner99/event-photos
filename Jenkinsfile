@@ -85,7 +85,8 @@ pipeline {
                         sh "pwd"
                         sh "ls"
                         sh "ls changelogs"
-                        sh "/liquibase/liquibase update --username=$DATABASE_CREDS_USR --password=$DATABASE_CREDS_PSW --url=jdbc:postgresql://$DATABASE_URL:$DATABASE_PORT/$DATABASE_SCHEMA --changelogFile=changelog-root.xml"
+                        sh "curl -sSL -o postgresql.jar https://jdbc.postgresql.org/download/postgresql-42.7.4.jar"
+                        sh "/liquibase/liquibase update --classpath=postgresql.jar --username=$DATABASE_CREDS_USR --password=$DATABASE_CREDS_PSW --url=jdbc:postgresql://$DATABASE_URL:$DATABASE_PORT/$DATABASE_SCHEMA --changelogFile=changelog-root.xml"
                     }
                 }
                

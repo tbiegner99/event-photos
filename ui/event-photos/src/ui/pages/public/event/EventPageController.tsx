@@ -21,8 +21,12 @@ export const EventPageController = () => {
         loadEvent();
     }, []);
 
-    const onUpload = async (photo: Photo) => {
-        await Services.events.uploadPhoto(photo);
+    const onUpload = async (
+        photo: Photo,
+        onProgress?: (loaded: number, total: number) => void,
+        signal?: AbortSignal
+    ) => {
+        await Services.events.uploadPhoto(photo, onProgress, signal);
     };
 
     return <EventPage eventId={eventId} event={event} onUpload={onUpload} />;

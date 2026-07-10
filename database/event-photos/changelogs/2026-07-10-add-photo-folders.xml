@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+   xmlns:pro="http://www.liquibase.org/xml/ns/pro"
+   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.1.xsd
+      http://www.liquibase.org/xml/ns/pro
+      http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.1.xsd">
+
+  <!--
+    photo_folders is a join table between event_photos and event_folders.
+    A UNIQUE constraint on photo_id currently enforces one-folder-per-photo
+    (one-to-many). To later allow a photo to belong to multiple folders
+    (many-to-many), drop the photo_folders_photo_unique constraint below;
+    no other schema change is required.
+  -->
+  <changeSet author="tj" id="2026-07-10-4">
+    <createTable tableName="photo_folders">
+      <column name="association_id" type="VARCHAR">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="photo_folders_pk"/>
+      </column>
+      <column name="photo_id" type="VARCHAR">
+        <constraints nullable="false"/>
+      </column>
+      <column name="folder_id" type="VARCHAR">
+        <constraints nullable="false"/>
+      </column>
+      <column defaultValueComputed="now()" name="created_date" type="TIMESTAMP WITHOUT TIME ZONE">
+        <constraints nullable="false"/>
+      </column>
+    </createTable>
+  </changeSet>
+  <changeSet author="tj" id="2026-07-10-5">
+    <addUniqueConstraint
+        columnNames="photo_id"
+        constraintName="photo_folders_photo_unique"
+        tableName="photo_folders"/>
+  </changeSet>
+  <changeSet author="tj" id="2026-07-10-6">
+    <createIndex indexName="photo_folders_folder_id_idx" tableName="photo_folders">
+      <column name="folder_id"/>
+    </createIndex>
+  </changeSet>
+
+</databaseChangeLog>

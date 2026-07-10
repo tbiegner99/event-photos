@@ -15,10 +15,15 @@ export interface Photo {
   created: string;
   lastModified: string;
   metadata: any;
+  folderId?: string;
+  folderName?: string;
 }
 
 export interface PhotoFilter extends CommonFilter {
   eventId: string;
   role?: string;
   type?: 'image' | 'video';
+  tag?: string;
+  author?: string;
+  folderId?: string;
 }

@@ -4,6 +4,7 @@ import { Pool } from 'postgresql-client';
 import { PhotosController } from './entities/photos';
 import { PhotosService } from './entities/photos/PhotosService';
 import { Storage } from '@google-cloud/storage';
+import { FoldersController, FoldersService, FoldersDatasource } from './entities/folders';
 
 const pool = new Pool({
   host: process.env.DATABASE_URL,
@@ -24,14 +25,17 @@ const storage = new Storage({
 export const datasources = {
   events: new EventsDatasource(pool),
   photos: new PhotosDatsource(pool, storage),
+  folders: new FoldersDatasource(pool),
 };
 
 export const services = {
   events: new EventsService(datasources.events),
   photos: new PhotosService(datasources.photos),
+  folders: new FoldersService(datasources.folders, datasources.events),
 };
 
 export const controllers = {
   events: new EventsController(services.events),
-  photos: new PhotosController(services.photos),
+  photos: new PhotosController(services.photos, services.folders),
+  folders: new FoldersController(services.folders),
 };

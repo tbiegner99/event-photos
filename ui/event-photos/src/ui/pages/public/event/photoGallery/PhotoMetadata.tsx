@@ -1,6 +1,6 @@
 import { Button, Chip } from '@mui/material';
 import { FlexColumn, FlexRow } from '../../../../components/containers/Flex';
-import { LocalOffer, Person, PersonAdd } from '@mui/icons-material';
+import { Folder, LocalOffer, Person, PersonAdd } from '@mui/icons-material';
 import React from 'react';
 import { H4, H6 } from '../../../../components/typography/Typography';
 import { Photo } from '../../../../../models/Photo';
@@ -24,6 +24,20 @@ export const PhotoMetadata = ({
                     variant="outlined"
                     color="primary"
                     label={photo.authorName || 'Anonymous'}
+                ></Chip>
+            </FlexRow>
+            <FlexRow gap={10} alignItems="center">
+                <H6>Folder:</H6>
+                <Chip
+                    size="small"
+                    variant="outlined"
+                    color="primary"
+                    label={
+                        <FlexRow gap={5} alignItems="center">
+                            <Folder style={{ fontSize: 14 }} />
+                            <span>{photo.folderName || '<None>'}</span>
+                        </FlexRow>
+                    }
                 ></Chip>
             </FlexRow>
             <FlexRow gap={10} alignItems="center">

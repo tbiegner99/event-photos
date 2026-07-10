@@ -9,6 +9,7 @@ interface FileUploadProps {
     onBeforePrompt?: () => Promise<any>;
     accept?: string;
     multiple?: boolean;
+    directory?: boolean;
     icon?: ReactNode;
     [x: string]: any;
 }
@@ -32,6 +33,7 @@ export const FileUpload = ({
     onBeforePrompt,
     accept,
     multiple = false,
+    directory = false,
     children,
     icon,
     ...otherProps
@@ -41,6 +43,7 @@ export const FileUpload = ({
         onChange(Array.from(files));
     };
     const inputRef = useRef(null as HTMLInputElement | null);
+    const directoryProps = directory ? { webkitdirectory: 'true', directory: 'true' } : {};
     const fileInput = (
         <input
             ref={inputRef}
@@ -49,7 +52,8 @@ export const FileUpload = ({
             accept={accept}
             onChange={handleUpload}
             hidden
-            multiple={multiple}
+            multiple={multiple || directory}
+            {...directoryProps}
         />
     );
     return children ? (
@@ -83,7 +87,7 @@ export const FileUpload = ({
             >
                 <div style={{ display: 'flex', gap: 10 }}>
                     {icon || <FileUploadIcon />}
-                    <div>{title || 'Upload File'}</div>
+                    {title !== '' && <div>{title || 'Upload File'}</div>}
                 </div>
             </Button>
         </>

@@ -25,7 +25,9 @@ export class PhotosMapper {
             metadata: photo.metadata,
             created: photo.created,
             author: photo.author,
-            authorName: photo.authorName
+            authorName: photo.authorName,
+            folderId: photo.folderId,
+            folderName: photo.folderName
         };
     }
 
@@ -49,6 +51,9 @@ export class PhotosMapper {
         }
         formData.append('created', photo.created);
         formData.append('metadata', JSON.stringify(photo.metadata));
+        if (photo.folderId) {
+            formData.append('folderId', photo.folderId);
+        }
 
         return formData;
     }

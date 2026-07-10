@@ -12,7 +12,7 @@ export const ViewportContext = React.createContext<ViewportInfo>({
     height: window.innerHeight
 });
 
-const MOBILE_BREAKPOINT = 700;
+const MOBILE_BREAKPOINT = 900;
 
 const isMobileView = () => window.innerWidth < MOBILE_BREAKPOINT;
 

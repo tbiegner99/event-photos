@@ -16,6 +16,7 @@ export class PhotosMapper {
       metadata: Joi.string().required(),
       name: Joi.string().optional().allow(null, ''),
       size: Joi.number().optional().allow(null),
+      folderId: Joi.string().optional().allow(null, ''),
     };
     const { error, value: validated } = Joi.object(schema).unknown(true).validate(body);
     if (error) {
@@ -60,6 +61,8 @@ export class PhotosMapper {
       created: dayjs(row.created_date).toISOString(),
       lastModified: dayjs(row.last_modified).toISOString(),
       metadata: row.metadata || {},
+      folderId: row.folder_id || undefined,
+      folderName: row.folder_name || undefined,
     };
   }
 }

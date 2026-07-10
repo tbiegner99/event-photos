@@ -12,10 +12,15 @@ export interface Photo {
     thumbnailUrl?: string;
     created: string;
     metadata: any;
+    folderId?: string;
+    folderName?: string;
 }
 
 export interface PhotoFilters {
     eventId: string;
     startDate?: Date;
     endDate?: Date;
+    tag?: string;
+    author?: string;
+    folderId?: string;
 }

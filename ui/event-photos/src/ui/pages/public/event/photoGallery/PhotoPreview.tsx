@@ -15,6 +15,8 @@ import { AddTagController } from './addTagModal/AddTagController';
 import { AddPeopleController } from './addTagModal/AddPeopleController';
 import { H3, H4, H5, H6 } from '../../../../components/typography/Typography';
 import { PhotoMetadata } from './PhotoMetadata';
+import { useViewport } from '../../../../context/ViewportContext';
+import { useDrag } from '@use-gesture/react';
 
 export const PhotoPreview = ({
     selected,
@@ -58,7 +60,7 @@ export const PhotoPreview = ({
                     <video
                         style={{
                             width: '100%',
-                            maxHeight: '85vh',
+                            maxHeight: isMobile ? '85vh' : '70vh',
                             opacity: opacity
                         }}
                         src={photo.url}
@@ -70,11 +72,43 @@ export const PhotoPreview = ({
             </div>
         );
     };
+    const { isMobile } = useViewport();
     const [addTag, setAddTag] = React.useState(false);
     const [addPeople, setAddPeople] = React.useState(false);
     const selectedIndex = React.useMemo(() => {
         return photos.findIndex((p) => p.photoId === selected?.photoId);
     }, [photos, selected]);
+    const showNext = () => {
+        if (selectedIndex >= 0) {
+            onSelectionChanged(photos[(selectedIndex + 1) % photos.length]);
+        }
+    };
+    const showPrevious = () => {
+        if (selectedIndex >= 0) {
+            onSelectionChanged(photos[(photos.length + selectedIndex - 1) % photos.length]);
+        }
+    };
+    const bindSwipe = useDrag(
+        ({ swipe: [swipeX] }) => {
+            if (swipeX === -1) {
+                showNext();
+            } else if (swipeX === 1) {
+                showPrevious();
+            }
+        },
+        { enabled: isMobile, axis: 'x', filterTaps: true }
+    );
+    React.useEffect(() => {
+        const onKeyDown = (evt: KeyboardEvent) => {
+            if (evt.key === 'ArrowRight') {
+                showNext();
+            } else if (evt.key === 'ArrowLeft') {
+                showPrevious();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [selectedIndex, photos]);
     return (
         <>
             <AddTagController
@@ -106,7 +140,15 @@ export const PhotoPreview = ({
                     </FlexRow>
                     {actionIcon || <div />}
                 </FlexRow>
-                <FlexRow justifyContent="center" style={{ position: 'relative', height: '70vh' }}>
+                <FlexRow
+                    justifyContent="center"
+                    style={{
+                        position: 'relative',
+                        height: isMobile ? '85vh' : '70vh',
+                        touchAction: isMobile ? 'pan-y' : undefined
+                    }}
+                    {...bindSwipe()}
+                >
                     {selected && (
                         <Animate
                             from={{ opacity: 0 }}
@@ -131,23 +173,13 @@ export const PhotoPreview = ({
                 </FlexRow>
                 {selectedIndex >= 0 && (
                     <FlexRow justifyContent="space-between" alignItems="center">
-                        <IconButton
-                            onClick={() => {
-                                onSelectionChanged(
-                                    photos[(photos.length + selectedIndex - 1) % photos.length]
-                                );
-                            }}
-                        >
+                        <IconButton onClick={showPrevious}>
                             <ChevronLeftSharp />
                         </IconButton>
                         <H6>
                             {selectedIndex + 1} / {photos.length}
                         </H6>
-                        <IconButton
-                            onClick={() => {
-                                onSelectionChanged(photos[(selectedIndex + 1) % photos.length]);
-                            }}
-                        >
+                        <IconButton onClick={showNext}>
                             <ChevronRightSharp />
                         </IconButton>
                     </FlexRow>

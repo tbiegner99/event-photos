@@ -48,7 +48,15 @@ export default defineConfig((env) => ({
             'Access-Control-Allow-Headers': 'X-Requested-With, content-type, Authorization'
         },
 
-        historyApiFallback: true
+        historyApiFallback: true,
+
+        proxy: [
+            {
+                context: ['/api'],
+                target: 'http://localhost:80',
+                changeOrigin: true
+            }
+        ]
     },
 
     module: {
@@ -99,6 +107,12 @@ export default defineConfig((env) => ({
             },
             {
                 test: /\.css$/,
+                include: /node_modules/,
+                use: ['style-loader', 'css-loader']
+            },
+            {
+                test: /\.css$/,
+                exclude: /node_modules/,
                 use: [
                     'style-loader',
                     {

@@ -1,13 +1,16 @@
 import { EventsDatasource } from '../datasources/events/EventsDatasource';
 import { PhotosDatasource } from '../datasources/photos/PhotosDatasource';
+import { FoldersDatasource } from '../datasources/folders/FoldersDatasource';
 import { EventData } from '../models/Event';
 import { PageInfo } from '../models/Pagination';
 import { Photo, PhotoFilters } from '../models/Photo';
+import { FolderQueryOptions } from '../models/Folder';
 
 export class EventsService {
     constructor(
         private eventsDatasource: EventsDatasource,
-        private photosDatasource: PhotosDatasource
+        private photosDatasource: PhotosDatasource,
+        private foldersDatasource: FoldersDatasource
     ) {}
 
     async getEventById(eventId: string) {
@@ -22,14 +25,18 @@ export class EventsService {
         return this.photosDatasource.getUniqueTags(eventId);
     }
 
+    async getUniqueAuthors(eventId: string) {
+        return this.photosDatasource.getUniqueAuthors(eventId);
+    }
+
     async addEvent(event: EventData) {
-        if (!event.heroImage && !event.heroImageId) {
-            throw new Error('Hero image is required');
-        }
         if (event.heroImage) {
             await this.photosDatasource.addPhoto(event.heroImage!);
         }
-        await this.eventsDatasource.addEvent(event);
+        await this.eventsDatasource.addEvent({
+            ...event,
+            heroImageId: event.heroImage?.photoId || event.heroImageId || ''
+        });
     }
 
     async loadEvents() {
@@ -40,10 +47,66 @@ export class EventsService {
         return this.photosDatasource.getPhotos({ ...filters, eventId }, pageInfo);
     }
 
-    async uploadPhoto(photo: Photo) {
-        await this.photosDatasource.addPhoto(photo);
+    async downloadPhotosZip(eventId: string) {
+        return this.photosDatasource.downloadPhotosZip(eventId);
+    }
+
+    async downloadSelectedPhotosZip(eventId: string, photoIds: string[]) {
+        return this.photosDatasource.downloadSelectedPhotosZip(eventId, photoIds);
+    }
+
+    async bulkAddTags(eventId: string, photoIds: string[], tags: string[]) {
+        return this.photosDatasource.bulkAddTags(eventId, photoIds, tags);
+    }
+
+    async bulkUpdateAuthor(eventId: string, photoIds: string[], authorName: string) {
+        return this.photosDatasource.bulkUpdateAuthor(eventId, photoIds, authorName);
+    }
+
+    async bulkDeletePhotos(eventId: string, photoIds: string[]) {
+        return this.photosDatasource.bulkDeletePhotos(eventId, photoIds);
+    }
+
+    async uploadPhoto(
+        photo: Photo,
+        onProgress?: (loaded: number, total: number) => void,
+        signal?: AbortSignal
+    ) {
+        await this.photosDatasource.addPhoto(photo, onProgress, signal);
     }
     async updatePhoto(photo: Photo) {
         await this.photosDatasource.addPhoto(photo);
+    }
+
+    async getFolders(eventId: string, pageInfo: PageInfo, options?: FolderQueryOptions) {
+        return this.foldersDatasource.getFolders(eventId, pageInfo, options);
+    }
+
+    async createFolder(eventId: string, name: string) {
+        return this.foldersDatasource.createFolder(eventId, name);
+    }
+
+    async updateFolder(eventId: string, folderId: string, name: string) {
+        return this.foldersDatasource.updateFolder(eventId, folderId, name);
+    }
+
+    async deleteFolder(eventId: string, folderId: string) {
+        return this.foldersDatasource.deleteFolder(eventId, folderId);
+    }
+
+    async assignPhotosToFolder(eventId: string, photoIds: string[], folderId: string) {
+        return this.foldersDatasource.assignPhotosToFolder(eventId, photoIds, folderId);
+    }
+
+    async unassignPhotosFromFolder(eventId: string, photoIds: string[]) {
+        return this.foldersDatasource.unassignPhotosFromFolder(eventId, photoIds);
+    }
+
+    async getFoldersPublic(eventId: string) {
+        return this.foldersDatasource.getFoldersPublic(eventId);
+    }
+
+    async createFolderPublic(eventId: string, name: string) {
+        return this.foldersDatasource.createFolderPublic(eventId, name);
     }
 }

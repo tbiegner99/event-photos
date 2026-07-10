@@ -11,6 +11,31 @@ secureRouter.delete(
   requireRoles([Roles.SYSTEM_ADMIN, Roles.EVENTS_ADMIN, Roles.EVENT_MANAGER]),
   controllers.photos.deletePhoto.bind(controllers.photos)
 );
+secureRouter.get(
+  '/event/:eventId/photos/zip',
+  requireRoles([Roles.SYSTEM_ADMIN, Roles.EVENTS_ADMIN, Roles.EVENT_MANAGER]),
+  controllers.photos.downloadPhotosZip.bind(controllers.photos)
+);
+secureRouter.post(
+  '/event/:eventId/photos/zip',
+  requireRoles([Roles.SYSTEM_ADMIN, Roles.EVENTS_ADMIN, Roles.EVENT_MANAGER]),
+  controllers.photos.downloadSelectedPhotosZip.bind(controllers.photos)
+);
+secureRouter.post(
+  '/event/:eventId/photos/bulk/tags',
+  requireRoles([Roles.SYSTEM_ADMIN, Roles.EVENTS_ADMIN, Roles.EVENT_MANAGER]),
+  controllers.photos.bulkAddTags.bind(controllers.photos)
+);
+secureRouter.post(
+  '/event/:eventId/photos/bulk/author',
+  requireRoles([Roles.SYSTEM_ADMIN, Roles.EVENTS_ADMIN, Roles.EVENT_MANAGER]),
+  controllers.photos.bulkUpdateAuthor.bind(controllers.photos)
+);
+secureRouter.post(
+  '/event/:eventId/photos/bulk/delete',
+  requireRoles([Roles.SYSTEM_ADMIN, Roles.EVENTS_ADMIN, Roles.EVENT_MANAGER]),
+  controllers.photos.bulkDeletePhotos.bind(controllers.photos)
+);
 
 const publicRouter = express.Router();
 
@@ -25,6 +50,10 @@ publicRouter.get(
 publicRouter.get(
   '/events/:eventId/photos/people',
   controllers.photos.getUniquePeople.bind(controllers.photos)
+);
+publicRouter.get(
+  '/events/:eventId/photos/authors',
+  controllers.photos.getUniqueAuthors.bind(controllers.photos)
 );
 //publicRouter.get('/event/:eventId/photos/:photoId', controllers.photos.getPhotoBytId.bind(controllers.photos));
 publicRouter.get(

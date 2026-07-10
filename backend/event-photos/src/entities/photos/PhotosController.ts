@@ -9,9 +9,13 @@ import UserMetadata from 'supertokens-node/recipe/usermetadata';
 import { CommonFilter, PageInfo } from 'models/types';
 import dayjs from 'dayjs';
 import { PhotoFilter } from './models';
+import { FoldersService } from '../folders/FoldersService';
 
 export class PhotosController {
-  constructor(private eventsService: PhotosService) {}
+  constructor(
+    private eventsService: PhotosService,
+    private foldersService: FoldersService
+  ) {}
 
   async getUniqueTags(req: SessionRequest, res: Response, next: NextFunction) {
     const { eventId } = req.params;
@@ -23,10 +27,25 @@ export class PhotosController {
     const people = await this.eventsService.getUniquePeople(eventId);
     res.status(HTTPStatus.OK).send(people);
   }
+  async getUniqueAuthors(req: SessionRequest, res: Response, next: NextFunction) {
+    const { eventId } = req.params;
+    const authors = await this.eventsService.getUniqueAuthors(eventId);
+    res.status(HTTPStatus.OK).send(authors);
+  }
 
-  async deletePhoto(req: SessionRequest, res: Response, next: NextFunction) {}
+  async deletePhoto(req: SessionRequest, res: Response, next: NextFunction) {
+    const { eventId, photoId } = req.params;
+    await this.eventsService.deletePhotos(eventId, [photoId]);
+    res.sendStatus(HTTPStatus.OK);
+  }
+  async bulkDeletePhotos(req: SessionRequest, res: Response, next: NextFunction) {
+    const { eventId } = req.params;
+    const photoIds: string[] = Array.isArray(req.body?.photoIds) ? req.body.photoIds : [];
+    await this.eventsService.deletePhotos(eventId, photoIds);
+    res.sendStatus(HTTPStatus.OK);
+  }
   async searchPhotos(req: SessionRequest, res: Response, next: NextFunction) {
-    const { page: qPage, limit, type, endDate, startDate } = req.query;
+    const { page: qPage, limit, type, endDate, startDate, tag, author, folderId } = req.query;
     const { eventId } = req.params;
     const filter: PhotoFilter = {
       endDate: Boolean(endDate) ? dayjs(endDate as string).toISOString() : undefined,
@@ -34,6 +53,9 @@ export class PhotosController {
       eventId,
       type: type as 'image' | 'video',
       role: 'event',
+      tag: Boolean(tag) ? (tag as string) : undefined,
+      author: Boolean(author) ? (author as string) : undefined,
+      folderId: Boolean(folderId) ? (folderId as string) : undefined,
     };
     const pageSize = parseInt((limit as string) || '50', 10);
     const page = parseInt((qPage as string) || '0', 10);
@@ -45,6 +67,33 @@ export class PhotosController {
     res.status(HTTPStatus.OK).send(result);
   }
 
+  async downloadPhotosZip(req: SessionRequest, res: Response, next: NextFunction) {
+    const { eventId } = req.params;
+    res.set('Content-Type', 'application/zip');
+    res.set('Content-Disposition', `attachment; filename="event-${eventId}-photos.zip"`);
+    await this.eventsService.streamPhotosZip(eventId, res);
+  }
+  async downloadSelectedPhotosZip(req: SessionRequest, res: Response, next: NextFunction) {
+    const { eventId } = req.params;
+    const photoIds: string[] = Array.isArray(req.body?.photoIds) ? req.body.photoIds : [];
+    res.set('Content-Type', 'application/zip');
+    res.set('Content-Disposition', `attachment; filename="event-${eventId}-photos.zip"`);
+    await this.eventsService.streamSelectedPhotosZip(eventId, photoIds, res);
+  }
+  async bulkAddTags(req: SessionRequest, res: Response, next: NextFunction) {
+    const { eventId } = req.params;
+    const photoIds: string[] = Array.isArray(req.body?.photoIds) ? req.body.photoIds : [];
+    const tags: string[] = Array.isArray(req.body?.tags) ? req.body.tags : [];
+    await this.eventsService.bulkAddTags(eventId, photoIds, tags);
+    res.sendStatus(HTTPStatus.OK);
+  }
+  async bulkUpdateAuthor(req: SessionRequest, res: Response, next: NextFunction) {
+    const { eventId } = req.params;
+    const photoIds: string[] = Array.isArray(req.body?.photoIds) ? req.body.photoIds : [];
+    const authorName: string = req.body?.authorName || '';
+    await this.eventsService.bulkUpdateAuthor(eventId, photoIds, authorName);
+    res.sendStatus(HTTPStatus.OK);
+  }
   async loadPhoto(req: SessionRequest, res: Response, next: NextFunction) {
     const photoId = req.params.photoId;
     const photo = await this.eventsService.loadPhoto(photoId, {
@@ -75,6 +124,9 @@ export class PhotosController {
       };
     }
     await this.eventsService.addPhoto(photo);
+    if (photo.folderId) {
+      await this.foldersService.assignPhotosToFolder(photo.folderId, [photo.photoId]);
+    }
     res.sendStatus(HTTPStatus.CREATED);
   }
   async batchAddPhoto(req: SessionRequest, res: Response, next: NextFunction) {}

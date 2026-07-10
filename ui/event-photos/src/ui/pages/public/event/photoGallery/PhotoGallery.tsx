@@ -11,6 +11,9 @@ import { PhotoPreview } from './PhotoPreview';
 import { useViewport } from '../../../../context/ViewportContext';
 import { MobilePhotoViewer } from './MobilePhotoViewer';
 import { H3, H5 } from '../../../../components/typography/Typography';
+import { PhotoFilterBar } from './PhotoFilterBar';
+import { Typography } from '@mui/material';
+import { Folder } from '../../../../../models/Folder';
 
 const SLIDESHOW_TIME = 10000;
 
@@ -18,12 +21,34 @@ export const PhotoGallery = ({
     hasMorePhotos,
     onLoadMore,
     onPhotoUpdated,
-    photos
+    photos,
+    totalPhotos,
+    tag,
+    author,
+    folder,
+    tagOptions,
+    authorOptions,
+    folderOptions,
+    foldersEnabled,
+    onTagChange,
+    onAuthorChange,
+    onFolderChange
 }: {
     onLoadMore: () => void;
     onPhotoUpdated: (photo: Photo) => void;
     hasMorePhotos: boolean;
     photos: LoadedItem<Photo[]>;
+    totalPhotos: number | null;
+    tag: string | null;
+    author: string | null;
+    folder: Folder | null;
+    tagOptions: string[];
+    authorOptions: string[];
+    folderOptions: Folder[];
+    foldersEnabled?: boolean;
+    onTagChange: (value: string | null) => void;
+    onAuthorChange: (value: string | null) => void;
+    onFolderChange: (value: Folder | null) => void;
 }) => {
     const [slideshow, setSlideshow] = React.useState(false);
     const slideshowInterval = React.useRef<number | null>(null);
@@ -69,6 +94,29 @@ export const PhotoGallery = ({
         <FlexColumn fullHeight justifyContent="space-between" fullWidth>
             <FlexRow fullWidth grow={1}>
                 <FlexColumn fullHeight grow={1} gap={20}>
+                    <FlexRow
+                        justifyContent={isMobile ? 'flex-end' : 'flex-start'}
+                        alignItems="center"
+                        gap={10}
+                    >
+                        {isMobile && totalPhotos !== null && (
+                            <Typography variant="subtitle2" color="text.secondary">
+                                {totalPhotos} {totalPhotos === 1 ? 'photo' : 'photos'}
+                            </Typography>
+                        )}
+                        <PhotoFilterBar
+                            tag={tag}
+                            author={author}
+                            folder={folder}
+                            tagOptions={tagOptions}
+                            authorOptions={authorOptions}
+                            folderOptions={folderOptions}
+                            foldersEnabled={foldersEnabled}
+                            onTagChange={onTagChange}
+                            onAuthorChange={onAuthorChange}
+                            onFolderChange={onFolderChange}
+                        />
+                    </FlexRow>
                     <FlexRow wrap gap={15}>
                         {photos.item?.map((photo) => (
                             <ImageCard

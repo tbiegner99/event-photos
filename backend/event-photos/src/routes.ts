@@ -6,6 +6,7 @@ import { verifySession } from 'supertokens-node/recipe/session/framework/express
 import { eventsRouter, publicEventsRouter } from './entities/events/router';
 import bodyParser from 'body-parser';
 import { photosPublicRouter, photosSecureRouter } from './entities/photos/router';
+import { foldersSecureRouter, foldersPublicRouter } from './entities/folders/router';
 
 export const router = express.Router();
 router.use(bodyParser.urlencoded({ extended: true }));
@@ -19,6 +20,7 @@ secureRouter.get('/health', (_req: Request, res: Response) => {
 });
 secureRouter.use(eventsRouter);
 secureRouter.use(photosSecureRouter);
+secureRouter.use(foldersSecureRouter);
 secureRouter.use(errorHandler());
 
 const publicRouter = express.Router();
@@ -29,5 +31,6 @@ publicRouter.get('/health', (_req: Request, res: Response) => {
 
 publicRouter.use(photosPublicRouter);
 publicRouter.use(publicEventsRouter);
+publicRouter.use(foldersPublicRouter);
 v0Router.use('/secure', secureRouter);
 v0Router.use('/public', publicRouter);

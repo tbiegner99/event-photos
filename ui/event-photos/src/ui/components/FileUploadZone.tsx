@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import Dropzone from 'react-dropzone';
 import FileUploadIcon from '@mui/icons-material/UploadFile';
-import * as styles from './fileUploadZone.css';
+import styles from './fileUploadZone.css';
 import combineClasses from 'classnames';
 
 interface FileUploadProps {

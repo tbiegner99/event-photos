@@ -6,12 +6,15 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "ts-node-dev --inspect=9229 ./src/app.ts",
+    "fix-thumbnails": "node --env-file=secrets.env -r ts-node/register ./src/scripts/fixThumbnails.ts",
     "build": "tsc"
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@google-cloud/storage": "^7.15.1",
+    "@types/archiver": "^6.0.4",
+    "archiver": "^7.0.1",
     "body-parser": "^1.20.3",
     "class-validator": "^0.14.1",
     "cors": "^2.8.5",

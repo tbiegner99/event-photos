@@ -6,22 +6,26 @@ import { Services } from '../../../../../dependencies';
 import { PageInfo } from '../../../../../models/Pagination';
 import { EventData } from '../../../../../models/Event';
 import { PhotoUploader } from '../../../../components/photoUploader/PhotoUploader';
+import { PhotoFilterBar } from './PhotoFilterBar';
+import { Folder } from '../../../../../models/Folder';
 
 const DEFAULT_PHOTO_POLL_INTERVAL = 20000;
-const PHOTO_PAGE_SIZE = 6;
+const PHOTO_PAGE_SIZE = 30;
 
 export const PhotoGalleryController = ({
     eventId,
     isUploading,
     onUpload,
     onUploadCancelled,
-    event
+    event,
+    onTotalChanged
 }: {
     eventId: string;
     isUploading: boolean;
     onUpload: (blob: Blob, metadata: any) => Promise<any>;
     onUploadCancelled: () => void;
     event: EventData;
+    onTotalChanged?: (total: number) => void;
 }) => {
     const [pageInfo, setPageInfo] = React.useState({
         page: 0,
@@ -31,11 +35,34 @@ export const PhotoGalleryController = ({
     const photosPoll = React.useRef<number | null>(null);
     const [hasMorePhotos, setHasMorePhotos] = React.useState(true);
     const [photos, setPhotos] = React.useState<LoadedItem<Photo[]>>(LoadedItem.unloaded());
-    const loadPhotos = async (pageInfo: PageInfo, filters: PhotoFilters) => {
+    const [tag, setTag] = React.useState<string | null>(null);
+    const [author, setAuthor] = React.useState<string | null>(null);
+    const [folder, setFolder] = React.useState<Folder | null>(null);
+    const [tagOptions, setTagOptions] = React.useState<string[]>([]);
+    const [authorOptions, setAuthorOptions] = React.useState<string[]>([]);
+    const [folderOptions, setFolderOptions] = React.useState<Folder[]>([]);
+    const [total, setTotal] = React.useState<number | null>(null);
+    const foldersEnabled = event.config?.foldersEnabled === true;
+
+    useEffect(() => {
+        Services.events.getUniqueTags(eventId).then(setTagOptions);
+        Services.events.getUniqueAuthors(eventId).then(setAuthorOptions);
+        if (foldersEnabled) {
+            Services.events.getFoldersPublic(eventId).then(setFolderOptions);
+        }
+    }, [eventId, foldersEnabled]);
+
+    const loadPhotos = async (pageInfo: PageInfo, filters: PhotoFilters, append: boolean) => {
         setPhotos(LoadedItem.loading(photos.item || undefined));
         const loadedPhotos = await Services.events.loadEventPhotos(eventId, pageInfo, filters);
         setHasMorePhotos(loadedPhotos.hasMore);
-        setPhotos(LoadedItem.loaded([...(photos.item || []), ...loadedPhotos.data]));
+        setPhotos(
+            LoadedItem.loaded(
+                append ? [...(photos.item || []), ...loadedPhotos.data] : loadedPhotos.data
+            )
+        );
+        setTotal(loadedPhotos.total);
+        onTotalChanged?.(loadedPhotos.total);
     };
     const pollNewPhotos = async () => {
         const loadedPhotos = await Services.events.loadEventPhotos(
@@ -46,18 +73,36 @@ export const PhotoGalleryController = ({
             },
             {
                 eventId,
-                startDate: loadDate.current
+                startDate: loadDate.current,
+                tag: tag || undefined,
+                author: author || undefined,
+                folderId: folder?.folderId || undefined
             }
         );
         loadDate.current = new Date();
         console.log('polling', loadedPhotos);
         if (loadedPhotos.data.length > 0) {
             setPhotos(LoadedItem.loaded([...loadedPhotos.data, ...(photos.item || [])]));
+            setTotal(loadedPhotos.total);
+            onTotalChanged?.(loadedPhotos.total);
         }
     };
     useEffect(() => {
-        loadPhotos(pageInfo, { eventId, endDate: loadDate.current });
-    }, [pageInfo]);
+        setHasMorePhotos(true);
+        setPageInfo({ page: 0, pageSize: PHOTO_PAGE_SIZE });
+        loadDate.current = new Date();
+        loadPhotos(
+            { page: 0, pageSize: PHOTO_PAGE_SIZE },
+            {
+                eventId,
+                endDate: loadDate.current,
+                tag: tag || undefined,
+                author: author || undefined,
+                folderId: folder?.folderId || undefined
+            },
+            false
+        );
+    }, [eventId, tag, author, folder]);
     useEffect(() => {
         let interval = Number.parseInt(event.config?.pollInterval || DEFAULT_PHOTO_POLL_INTERVAL);
         if (Number.isNaN(interval)) {
@@ -99,12 +144,32 @@ export const PhotoGalleryController = ({
                 photos={photos}
                 hasMorePhotos={hasMorePhotos}
                 onPhotoUpdated={onPhotoUpdated}
-                onLoadMore={() =>
-                    setPageInfo({
-                        pageSize: pageInfo.pageSize,
-                        page: pageInfo.page + 1
-                    })
-                }
+                totalPhotos={total}
+                tag={tag}
+                author={author}
+                folder={folder}
+                tagOptions={tagOptions}
+                authorOptions={authorOptions}
+                folderOptions={folderOptions}
+                foldersEnabled={foldersEnabled}
+                onTagChange={setTag}
+                onAuthorChange={setAuthor}
+                onFolderChange={setFolder}
+                onLoadMore={() => {
+                    const nextPageInfo = { pageSize: pageInfo.pageSize, page: pageInfo.page + 1 };
+                    setPageInfo(nextPageInfo);
+                    loadPhotos(
+                        nextPageInfo,
+                        {
+                            eventId,
+                            endDate: loadDate.current,
+                            tag: tag || undefined,
+                            author: author || undefined,
+                            folderId: folder?.folderId || undefined
+                        },
+                        true
+                    );
+                }}
             />
         </>
     );

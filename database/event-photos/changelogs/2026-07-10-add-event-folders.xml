@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+   xmlns:pro="http://www.liquibase.org/xml/ns/pro"
+   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.1.xsd
+      http://www.liquibase.org/xml/ns/pro
+      http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.1.xsd">
+
+  <changeSet author="tj" id="2026-07-10-1">
+    <createTable tableName="event_folders">
+      <column name="folder_id" type="VARCHAR">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="event_folders_pk"/>
+      </column>
+      <column name="event_id" type="VARCHAR">
+        <constraints nullable="false"/>
+      </column>
+      <column name="name" type="VARCHAR">
+        <constraints nullable="false"/>
+      </column>
+      <column defaultValueComputed="now()" name="created_date" type="TIMESTAMP WITHOUT TIME ZONE">
+        <constraints nullable="false"/>
+      </column>
+      <column defaultValueComputed="now()" name="last_modified" type="TIMESTAMP WITHOUT TIME ZONE">
+        <constraints nullable="false"/>
+      </column>
+    </createTable>
+  </changeSet>
+  <changeSet author="tj" id="2026-07-10-2">
+    <addUniqueConstraint
+        columnNames="event_id, name"
+        constraintName="event_folders_event_name_unique"
+        tableName="event_folders"/>
+  </changeSet>
+  <changeSet author="tj" id="2026-07-10-3">
+    <createIndex indexName="event_folders_event_id_idx" tableName="event_folders">
+      <column name="event_id"/>
+    </createIndex>
+  </changeSet>
+
+</databaseChangeLog>

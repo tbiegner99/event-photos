@@ -5,4 +5,5 @@ ENV DEBUGGER_ARGS=
 WORKDIR /srv/package
 RUN apt-get update && apt-get install ffmpeg  -y
 
-CMD nodemon --watch './**/*.ts' -e "ts" --signal SIGTERM --exec "ts-node-dev --inspect=0.0.0.0:40000  ./src/app.ts || exit 1" 
+
+CMD npm ci && nodemon --watch './**/*.ts' -e "ts" --signal SIGTERM --exec "ts-node-dev --inspect=0.0.0.0:40000  ./src/app.ts || exit 1" 

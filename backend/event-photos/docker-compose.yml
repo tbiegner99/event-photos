@@ -14,5 +14,10 @@ services:
       - '8080'
       - '40000:40000'
     volumes:
-      - '$EVENT_PHOTOS_HOME/backend/event-photos:/srv/package'
+      - '$EVENT_PHOTOS_HOME/backend/event-photos/keys:/srv/package/keys'
+      - '$EVENT_PHOTOS_HOME/backend/event-photos/src:/srv/package/src'
+      - '$EVENT_PHOTOS_HOME/backend/event-photos/package.json:/srv/package/package.json'
+      - '$EVENT_PHOTOS_HOME/backend/event-photos/package-lock.json:/srv/package/package-lock.json'
+      - '$EVENT_PHOTOS_HOME/backend/event-photos/tsconfig.json:/srv/package/tsconfig.json'
+
 

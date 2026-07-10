@@ -31,7 +31,7 @@ pipeline {
                     }
                     steps {
                         git(
-                          credentialsId: "tj-github",
+                          credentialsId: "github",
                           branch:"main",
                           url: "git@github.com:tbiegner99/event-photos.git"
                       )

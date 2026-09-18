@@ -6,8 +6,11 @@ import { AppBar, IconButton, Toolbar, Typography } from '@mui/material';
 import { FlexColumn, FlexRow } from '../../components/containers/Flex';
 import styles from './app.module.css';
 import LogoutIcon from '@mui/icons-material/Logout';
+import DashboardIcon from '@mui/icons-material/Dashboard';
 import Session from 'supertokens-web-js/recipe/session';
 import App from '../App';
+
+const SUPERTOKENS_DASHBOARD_URL = '/api/event-photos/dashboard';
 
 function AppContent() {
     return (
@@ -29,15 +32,31 @@ function AppContent() {
                                     Events
                                 </Typography>
                             </FlexRow>
-                            <IconButton
-                                color="inherit"
-                                onClick={async () => {
-                                    await Session.signOut();
-                                    window.location.reload();
-                                }}
-                            >
-                                <LogoutIcon />
-                            </IconButton>
+                            <FlexRow alignItems="center" gap={8}>
+                                <IconButton
+                                    color="inherit"
+                                    title="SuperTokens Dashboard"
+                                    onClick={() => {
+                                        window.open(
+                                            SUPERTOKENS_DASHBOARD_URL,
+                                            '_blank',
+                                            'noopener,noreferrer'
+                                        );
+                                    }}
+                                >
+                                    <DashboardIcon />
+                                </IconButton>
+                                <IconButton
+                                    color="inherit"
+                                    title="Logout"
+                                    onClick={async () => {
+                                        await Session.signOut();
+                                        window.location.reload();
+                                    }}
+                                >
+                                    <LogoutIcon />
+                                </IconButton>
+                            </FlexRow>
                         </FlexRow>
                     </Toolbar>
                 </AppBar>

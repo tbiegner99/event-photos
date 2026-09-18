@@ -14,13 +14,17 @@ import Dashboard from 'supertokens-node/recipe/dashboard';
 import UserRoles from 'supertokens-node/recipe/userroles';
 import { getUserMetadata } from 'supertokens-node/recipe/usermetadata';
 
+const supertokensConnectionURI = process.env.SUPERTOKENS_APP_ID
+  ? `${process.env.SUPERTOKENS_CONNECTION_URI || ''}/appid-${process.env.SUPERTOKENS_APP_ID}`
+  : process.env.SUPERTOKENS_CONNECTION_URI || '';
+
 supertokens.init({
   framework: 'express',
   supertokens: {
     // We use try.supertokens for demo purposes.
     // At the end of the tutorial we will show you how to create
     // your own SuperTokens core instance and then update your config.
-    connectionURI: process.env.SUPERTOKENS_CONNECTION_URI || '',
+    connectionURI: supertokensConnectionURI,
     apiKey: process.env.SUPERTOKENS_API_KEY || '',
   },
   appInfo: {

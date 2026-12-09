@@ -4,6 +4,7 @@ import { requireRoles } from '../../middleware/RequireRoles';
 import { Roles } from '../../utils/constants';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
+import { uploadGuard } from '../../middleware/uploadGuard';
 
 // Legacy multipart upload: the whole file is held in memory, so cap it. Resumable uploads
 // (below) go straight to storage and are not limited by this.
@@ -76,25 +77,30 @@ publicRouter.get(
 );
 publicRouter.post(
   '/events/:eventId/photos/uploads',
+  ...uploadGuard,
   startUploadLimiter,
   controllers.photos.startUpload.bind(controllers.photos)
 );
 publicRouter.post(
   '/events/:eventId/photos/:photoId/complete',
+  ...uploadGuard,
   controllers.photos.completeUpload.bind(controllers.photos)
 );
 publicRouter.post(
   '/events/:eventId/photos',
+  ...uploadGuard,
   upload.single('photo'),
   controllers.photos.addPhoto.bind(controllers.photos)
 );
 publicRouter.post(
   '/events/:eventId/photos/batch',
+  ...uploadGuard,
   upload.array('photos'),
   controllers.photos.batchAddPhoto.bind(controllers.photos)
 );
 publicRouter.put(
   '/events/:eventId/photos/:photoId',
+  ...uploadGuard,
   controllers.photos.updatePhoto.bind(controllers.photos)
 );
 

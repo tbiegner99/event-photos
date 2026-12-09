@@ -32,5 +32,6 @@ publicRouter.get('/health', (_req: Request, res: Response) => {
 publicRouter.use(photosPublicRouter);
 publicRouter.use(publicEventsRouter);
 publicRouter.use(foldersPublicRouter);
+publicRouter.use(errorHandler());
 v0Router.use('/secure', secureRouter);
 v0Router.use('/public', publicRouter);

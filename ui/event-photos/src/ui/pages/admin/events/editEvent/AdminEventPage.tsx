@@ -23,6 +23,7 @@ import { EventData } from '../../../../../models/Event';
 import { Folder } from '../../../../../models/Folder';
 import dayjs from 'dayjs';
 import { LoadedItem } from '../../../../../utils/LoadedItem';
+import { ThemePicker } from './ThemePicker';
 import { H4 } from '../../../../components/typography/Typography';
 import { Services } from '../../../../../dependencies';
 import DownloadIcon from '@mui/icons-material/Download';
@@ -297,9 +298,24 @@ export const AdminEventPage = ({
                             }
                         }}
                     >
-                        <Tab icon={<InfoOutlinedIcon />} iconPosition="start" label="Info" value="info" />
-                        <Tab icon={<TuneIcon />} iconPosition="start" label="Config" value="config" />
-                        <Tab icon={<PhotoLibraryIcon />} iconPosition="start" label="Photos" value="photos" />
+                        <Tab
+                            icon={<InfoOutlinedIcon />}
+                            iconPosition="start"
+                            label="Info"
+                            value="info"
+                        />
+                        <Tab
+                            icon={<TuneIcon />}
+                            iconPosition="start"
+                            label="Config"
+                            value="config"
+                        />
+                        <Tab
+                            icon={<PhotoLibraryIcon />}
+                            iconPosition="start"
+                            label="Photos"
+                            value="photos"
+                        />
                         {editEvent?.config?.foldersEnabled === true && (
                             <Tab
                                 icon={<FolderIcon />}
@@ -442,6 +458,10 @@ export const AdminEventPage = ({
                 )}
                 {activeTab === 'config' && editEvent && (
                     <FlexColumn gap={20} style={{ maxWidth: 500 }}>
+                        <ThemePicker
+                            value={editEvent.config?.theme}
+                            onChange={(theme) => updateConfigAndSave({ theme })}
+                        />
                         <FormControl size="small">
                             <FlexRow gap={5} alignItems="center">
                                 <FormControlLabel
@@ -473,8 +493,8 @@ export const AdminEventPage = ({
                                         control={
                                             <Switch
                                                 checked={
-                                                    editEvent.config?.allowAnonymousFolderCreation ===
-                                                    true
+                                                    editEvent.config
+                                                        ?.allowAnonymousFolderCreation === true
                                                 }
                                                 onChange={(evt) => {
                                                     updateConfigAndSave({
@@ -488,7 +508,7 @@ export const AdminEventPage = ({
                                     />
                                     <Tooltip
                                         title={
-                                            'Whether guests uploading photos can create new folders by typing a name that doesn\'t already exist. Defaults to off if unset — when off, guests can only assign photos to folders an admin already created.'
+                                            "Whether guests uploading photos can create new folders by typing a name that doesn't already exist. Defaults to off if unset — when off, guests can only assign photos to folders an admin already created."
                                         }
                                     >
                                         <InfoOutlinedIcon fontSize="small" color="action" />
@@ -668,10 +688,7 @@ export const AdminEventPage = ({
                                                     'Raw HTML rendered as an overlay on top of the hero image on the public event page. Leave blank for no overlay. Accepts any HTML, e.g. "<h1>Welcome!</h1>".'
                                                 }
                                             >
-                                                <InfoOutlinedIcon
-                                                    fontSize="small"
-                                                    color="action"
-                                                />
+                                                <InfoOutlinedIcon fontSize="small" color="action" />
                                             </Tooltip>
                                         </InputAdornment>
                                     )

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import styles from './photoUploader.css';
-import { Badge, Box, Button, CircularProgress, Drawer, Fab, Typography } from '@mui/material';
+import { Badge, Box, Button, CircularProgress, Drawer, Fab, Link, Typography } from '@mui/material';
 import { FlexColumn, FlexRow } from '../containers/Flex';
 import {
     Check,
@@ -57,6 +57,9 @@ export const PhotoUploader = ({
     const mediaRecorder = React.useRef<MediaRecorder | null>(null);
     const [currentZoom, setCurrentZoom] = React.useState(1);
     const [ready, setReady] = React.useState(false);
+    const [cameraError, setCameraError] = React.useState<string | null>(null);
+    const [cameraAttempt, setCameraAttempt] = React.useState(0);
+    const [canFlipCamera, setCanFlipCamera] = React.useState(false);
     const [zoombounds, setZoombounds] = React.useState<{
         minZoom: number;
         maxZoom: number;
@@ -164,9 +167,15 @@ export const PhotoUploader = ({
     }, []);
     useEffect(() => {
         if (image === null && videoUrl === null) {
-            console.log(navigator.mediaDevices.getSupportedConstraints());
+            console.log(navigator.mediaDevices?.getSupportedConstraints?.());
             stopStream();
             setReady(false);
+            setCameraError(null);
+            setZoombounds(null);
+            if (!navigator.mediaDevices?.getUserMedia) {
+                setCameraError('Camera access is not available in this browser or connection.');
+                return;
+            }
             navigator.mediaDevices
                 .getUserMedia({
                     video: {
@@ -177,20 +186,38 @@ export const PhotoUploader = ({
                 .then(function (stream) {
                     setStream(stream);
 
-                    const capabilities: MediaTrackCapabilities & { zoom?: any } = stream
-                        .getVideoTracks()[0]
-                        .getCapabilities();
-                    if ((capabilities as any).zoom) {
+                    const capabilities: MediaTrackCapabilities & { zoom?: any } =
+                        stream.getVideoTracks()[0].getCapabilities?.() || {};
+                    if (capabilities.zoom) {
                         setZoombounds({
                             minZoom: capabilities.zoom.min,
                             maxZoom: capabilities.zoom.max
                         });
                     }
+                    const track = stream.getVideoTracks()[0];
+                    setCanFlipCamera(
+                        Boolean(
+                            track.getSettings?.().facingMode ||
+                                (capabilities as any).facingMode?.length
+                        )
+                    );
                     reset();
                     setReady(true);
+                })
+                .catch((err: DOMException) => {
+                    console.error('Unable to start camera', err);
+                    if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') {
+                        setCameraError(
+                            'Camera and microphone permission was denied or dismissed. Allow access to take photos and videos.'
+                        );
+                    } else if (err?.name === 'NotFoundError') {
+                        setCameraError('No camera was found on this device.');
+                    } else {
+                        setCameraError('Unable to start the camera.');
+                    }
                 });
         }
-    }, [facingMode, image, videoUrl]);
+    }, [facingMode, image, videoUrl, cameraAttempt]);
     useEffect(() => {
         if (videoRef.current && stream) {
             const video: any = videoRef.current;
@@ -204,7 +231,6 @@ export const PhotoUploader = ({
                 height: maxSize[1]
             } as any);
             video.srcObject = stream;
-            console.log(stream.getVideoTracks()[0].getCapabilities());
             video.play();
         }
     }, [videoRef, stream]);
@@ -212,26 +238,26 @@ export const PhotoUploader = ({
         if (zoomTimeout.current) {
             clearTimeout(zoomTimeout.current);
         }
+        if (!zoombounds) return;
         zoomTimeout.current = window.setTimeout(() => {
             stream?.getVideoTracks()[0].applyConstraints({
                 advanced: [{ zoom: currentZoom }]
             } as any);
         }, 100);
-    }, [currentZoom]);
+    }, [currentZoom, zoombounds]);
     useGesture(
         {
             onDrag: ({ pinching, cancel, offset: [x, y], ...rest }) => {
                 if (pinching) return cancel();
             },
             onPinch: ({ origin, first, movement, offset, memo }) => {
+                if (!zoombounds) return memo;
                 if (first) {
                     return currentZoom;
                 }
                 const [scale] = movement;
                 let newZoom = Math.floor(memo * scale * 10) / 10;
-                if (zoombounds) {
-                    newZoom = Math.min(Math.max(newZoom, zoombounds.minZoom), zoombounds.maxZoom);
-                }
+                newZoom = Math.min(Math.max(newZoom, zoombounds.minZoom), zoombounds.maxZoom);
 
                 setCurrentZoom(newZoom);
                 return memo;
@@ -251,6 +277,9 @@ export const PhotoUploader = ({
         setImage(null);
         setVideoUrl(null);
     };
+    const showInfoRow =
+        (zoombounds && image === null && videoUrl === null) || recordingTime !== null;
+    const mediaClass = combineClasses(styles.media, { [styles.expanded]: !showInfoRow });
     const renderPreview = () => {
         if (image) {
             return null;
@@ -259,7 +288,7 @@ export const PhotoUploader = ({
                 <video
                     key="playback"
                     src={videoUrl}
-                    className={styles.media}
+                    className={mediaClass}
                     controls
                     playsInline
                 ></video>
@@ -270,7 +299,7 @@ export const PhotoUploader = ({
                     key="record"
                     ref={videoRef}
                     muted
-                    className={styles.media}
+                    className={mediaClass}
                     autoPlay
                     playsInline
                 ></video>
@@ -311,6 +340,7 @@ export const PhotoUploader = ({
 
                 <Fab
                     disabled={isRecording || !ready}
+                    style={{ visibility: canFlipCamera ? 'visible' : 'hidden' }}
                     onClick={() => {
                         stopStream();
                         setStream(null);
@@ -425,38 +455,80 @@ export const PhotoUploader = ({
                     <canvas
                         key={'canvas'}
                         ref={canvasRef}
-                        className={styles.pictureCanvas}
+                        className={combineClasses(styles.pictureCanvas, {
+                            [styles.expanded]: !showInfoRow
+                        })}
                         style={{
                             display: image ? 'block' : 'none'
                         }}
                     ></canvas>
                     {renderPreview()}
-
-                    <FlexRow justifyContent="space-evenly" alignItems="center" grow={1}>
+                    {cameraError && image === null && videoUrl === null && (
                         <FlexColumn
-                            grow={1}
                             alignItems="center"
                             justifyContent="center"
-                            className={combineClasses({
-                                [styles.hidden]: Boolean(image || videoUrl)
-                            })}
-                            gap={5}
+                            gap={10}
+                            style={{
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                padding: 24,
+                                textAlign: 'center',
+                                zIndex: 1,
+                                pointerEvents: 'none'
+                            }}
                         >
-                            <Typography color="white">Zoom</Typography>
-                            <Typography color="white">x{currentZoom}</Typography>
+                            <Typography color="white">{cameraError}</Typography>
+                            <Link
+                                component="button"
+                                underline="always"
+                                color="inherit"
+                                style={{ color: '#fff', pointerEvents: 'auto' }}
+                                onClick={() => setCameraAttempt((n) => n + 1)}
+                            >
+                                Try again
+                            </Link>
                         </FlexColumn>
-                        <FlexColumn grow={1} alignItems="center" justifyContent="center" gap={5}>
-                            {recordingTime !== null && (
-                                <>
-                                    <Typography color="white">Time</Typography>
-                                    <Typography color="white">
-                                        {formatRecordingTime(recordingTime)}
-                                    </Typography>
-                                </>
-                            )}
-                        </FlexColumn>
-                        <FlexColumn grow={1} />
-                    </FlexRow>
+                    )}
+
+                    {showInfoRow && (
+                        <FlexRow justifyContent="space-evenly" alignItems="center" grow={1}>
+                            <FlexColumn
+                                grow={1}
+                                alignItems="center"
+                                justifyContent="center"
+                                className={combineClasses({
+                                    [styles.hidden]: Boolean(image || videoUrl)
+                                })}
+                                gap={5}
+                            >
+                                {zoombounds && (
+                                    <>
+                                        <Typography color="white">Zoom</Typography>
+                                        <Typography color="white">x{currentZoom}</Typography>
+                                    </>
+                                )}
+                            </FlexColumn>
+                            <FlexColumn
+                                grow={1}
+                                alignItems="center"
+                                justifyContent="center"
+                                gap={5}
+                            >
+                                {recordingTime !== null && (
+                                    <>
+                                        <Typography color="white">Time</Typography>
+                                        <Typography color="white">
+                                            {formatRecordingTime(recordingTime)}
+                                        </Typography>
+                                    </>
+                                )}
+                            </FlexColumn>
+                            <FlexColumn grow={1} />
+                        </FlexRow>
+                    )}
                     <FlexRow
                         grow={1}
                         className={styles.footerControls}

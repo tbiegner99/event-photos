@@ -7,7 +7,17 @@ import UserIcon from '@mui/icons-material/ManageAccounts';
 import MoreIcon from '@mui/icons-material/ExpandMore';
 import { LoadedItem } from '../../../../utils/LoadedItem';
 import { EventData } from '../../../../models/Event';
-import { Button, Divider, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material';
+import {
+    Button,
+    Divider,
+    IconButton,
+    LinearProgress,
+    ThemeProvider,
+    Tooltip,
+    Typography,
+    useTheme
+} from '@mui/material';
+import { getEventTheme, isThemed } from '../../../../themes';
 import { PhotoGalleryController } from './photoGallery/PhotoGalleryController';
 import { urls } from '../../../../utils/constants/urls';
 import { FileUpload as FileUploader } from '../../../components/FileUpload';
@@ -20,7 +30,26 @@ import { H4 } from '../../../components/typography/Typography';
 import { useAuthor } from '../../../context/AuthorContext';
 import { useViewport } from '../../../context/ViewportContext';
 
-export function EventPage({
+export function EventPage(props: EventPageProps) {
+    const themeId = props.event.item?.config?.theme;
+    return (
+        <ThemeProvider theme={getEventTheme(themeId)}>
+            <EventPageContent {...props} />
+        </ThemeProvider>
+    );
+}
+
+type EventPageProps = {
+    eventId: string;
+    event: LoadedItem<EventData>;
+    onUpload: (
+        photo: Photo,
+        onProgress?: (loaded: number, total: number) => void,
+        signal?: AbortSignal
+    ) => Promise<any>;
+};
+
+function EventPageContent({
     eventId,
     event,
     onUpload
@@ -34,6 +63,8 @@ export function EventPage({
     ) => Promise<any>;
 }) {
     const onNavigate = useNavigate();
+    const muiTheme = useTheme();
+    const themed = isThemed(event.item?.config?.theme);
     const { isMobile } = useViewport();
     const { authorName, author, promptForAuthor, clearAuthor } = useAuthor();
     const [isUploading, setIsUploading] = React.useState(false);
@@ -42,6 +73,7 @@ export function EventPage({
     const [uploadQueueTotalBytes, setUploadQueueTotalBytes] = React.useState(0);
     const [uploadQueueLoadedBytes, setUploadQueueLoadedBytes] = React.useState(0);
     const [uploadQueueCounts, setUploadQueueCounts] = React.useState({ completed: 0, total: 0 });
+    const [refreshToken, setRefreshToken] = React.useState(0);
     const uploadAbortController = React.useRef<AbortController | null>(null);
 
     const uploadPhoto = async (blob: Blob, metadata: any) => {
@@ -98,6 +130,7 @@ export function EventPage({
                 }));
             }
         } finally {
+            setRefreshToken((n) => n + 1);
             uploadAbortController.current = null;
             setUploadQueueTotalBytes(0);
             setUploadQueueLoadedBytes(0);
@@ -199,8 +232,21 @@ export function EventPage({
                     </FlexRow>
                 </FlexRow>
             )}
-            <footer id="photoUpload" className={styles.otherContent}>
-                <FlexColumn gap={20}>
+            <footer
+                id="photoUpload"
+                className={styles.otherContent}
+                style={
+                    themed
+                        ? ({
+                              background: muiTheme.palette.background.default,
+                              color: muiTheme.palette.text.primary,
+                              fontFamily: muiTheme.typography.fontFamily,
+                              '--photo-placeholder': muiTheme.palette.action.selected
+                          } as React.CSSProperties)
+                        : undefined
+                }
+            >
+                <FlexColumn gap={20} style={{ maxWidth: 1440, margin: '0 auto' }}>
                     <FlexColumn gap={10}>
                         <H4>Gallery</H4>
                         {!isMobile && totalPhotos !== null && (
@@ -281,9 +327,7 @@ export function EventPage({
                                 </FlexRow>
                                 <LinearProgress
                                     variant="determinate"
-                                    value={
-                                        (uploadQueueLoadedBytes / uploadQueueTotalBytes) * 100
-                                    }
+                                    value={(uploadQueueLoadedBytes / uploadQueueTotalBytes) * 100}
                                 />
                             </FlexColumn>
                         )}
@@ -300,6 +344,7 @@ export function EventPage({
                             eventId={eventId}
                             event={event.item!}
                             onTotalChanged={setTotalPhotos}
+                            refreshToken={refreshToken}
                         />
                     </FlexRow>
                 </FlexColumn>

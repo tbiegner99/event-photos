@@ -23,6 +23,12 @@
 }
 
 @media (orientation: landscape) {
+    .media.expanded,
+    .pictureCanvas.expanded {
+        width: 82% !important;
+        margin-right: 64px;
+    }
+
     .media,
     .pictureCanvas {
         width: 70% !important;
@@ -38,6 +44,12 @@
 }
 
 @media (orientation: portrait) {
+    .media.expanded,
+    .pictureCanvas.expanded {
+        height: 82% !important;
+        margin-bottom: 64px;
+    }
+
     .media,
     .pictureCanvas {
         height: 70% !important;

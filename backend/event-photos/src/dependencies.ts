@@ -30,7 +30,7 @@ export const datasources = {
 
 export const services = {
   events: new EventsService(datasources.events),
-  photos: new PhotosService(datasources.photos),
+  photos: new PhotosService(datasources.photos, datasources.events),
   folders: new FoldersService(datasources.folders, datasources.events),
 };
 

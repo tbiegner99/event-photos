@@ -16,7 +16,8 @@
     "test-watch": "jest --config jest.config.js --watchAll",
     "test-debug": "node --inspect ./node_modules/jest/bin/jest.js --watchAll",
     "lint-fix": "eslint --fix src tests",
-    "lint": "eslint src tests"
+    "lint": "eslint src tests",
+    "test:uploads": "rm -rf .test-build && tsc src/uploads/*.ts --outDir .test-build --module commonjs --target es2019 --lib es2019,dom --skipLibCheck --esModuleInterop --types node && node --test .test-build/"
   },
   "devDependencies": {
     "@babel/core": "^7.26.8",
@@ -52,6 +53,7 @@
     "eslint-plugin-prettier": "^5.2.3",
     "eslint-plugin-react": "^7.37.4",
     "eslint-plugin-storybook": "^0.11.2",
+    "fake-indexeddb": "^6.2.9",
     "file-loader": "^6.2.0",
     "html-webpack-plugin": "^5.6.3",
     "husky": "^9.1.7",
@@ -67,14 +69,19 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
+    "@fontsource/baloo-2": "^5.3.1",
     "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/creepster": "^5.3.1",
+    "@fontsource/dm-sans": "^5.3.1",
     "@fontsource/fraunces": "^5.3.1",
     "@fontsource/fredoka": "^5.3.1",
     "@fontsource/inter": "^5.3.1",
     "@fontsource/jost": "^5.3.1",
     "@fontsource/lato": "^5.3.1",
     "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/mountains-of-christmas": "^5.3.1",
     "@fontsource/nunito": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
     "@fontsource/playfair-display": "^5.3.1",
     "@fontsource/work-sans": "^5.3.1",
     "@mui/icons-material": "^6.4.4",

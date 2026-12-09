@@ -6,9 +6,19 @@ import { EventData } from '../../../../models/Event';
 import { FlexColumn } from '../../../components/containers/Flex';
 import { H3, H6 } from '../../../components/typography/Typography';
 import dayjs from 'dayjs';
-import { Button } from '@mui/material';
+import { Button, ThemeProvider, useTheme } from '@mui/material';
+import { getEventTheme } from '../../../../themes';
 
-export function EventQRPage({ event, qrSize }: { event: EventData; qrSize: number }) {
+export function EventQRPage(props: { event: EventData; qrSize: number }) {
+    return (
+        <ThemeProvider theme={getEventTheme(props.event.config?.theme)}>
+            <EventQRContent {...props} />
+        </ThemeProvider>
+    );
+}
+
+function EventQRContent({ event, qrSize }: { event: EventData; qrSize: number }) {
+    const muiTheme = useTheme();
     const url = useMemo(() => new URL(urls.event(event.eventId!), window.origin), [event]);
     const copyImage = async () => {
         let canvas = document.getElementById('canvas') as HTMLCanvasElement;
@@ -48,7 +58,14 @@ export function EventQRPage({ event, qrSize }: { event: EventData; qrSize: numbe
             });
     };
     return (
-        <div>
+        <div
+            style={{
+                minHeight: '100vh',
+                background: muiTheme.palette.background.default,
+                color: muiTheme.palette.text.primary,
+                fontFamily: muiTheme.typography.fontFamily
+            }}
+        >
             <canvas id="canvas" style={{ display: 'none' }} />
             <FlexColumn alignItems="center" fullWidth gap={30} style={{ padding: 60 }}>
                 <H3>{event.name}</H3>
@@ -56,7 +73,15 @@ export function EventQRPage({ event, qrSize }: { event: EventData; qrSize: numbe
                     <H6>{dayjs(event.eventDate).format('dddd MMMM DD, YYYY hh:mm a')}</H6>
                     <H6>{event.location}</H6>
                 </FlexColumn>
-                <div style={{ background: 'white', padding: 20 }} id="qrData">
+                <div
+                    style={{
+                        background: 'white',
+                        padding: 20,
+                        borderRadius: muiTheme.shape.borderRadius,
+                        boxShadow: muiTheme.shadows[2]
+                    }}
+                    id="qrData"
+                >
                     <QRCode value={url.toString()} size={qrSize} />
                 </div>
                 <Button variant="text" onClick={() => copyImage()}>

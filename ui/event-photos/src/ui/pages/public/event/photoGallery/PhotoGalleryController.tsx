@@ -7,6 +7,7 @@ import { PageInfo } from '../../../../../models/Pagination';
 import { EventData } from '../../../../../models/Event';
 import { PhotoUploader } from '../../../../components/photoUploader/PhotoUploader';
 import { PhotoFilterBar } from './PhotoFilterBar';
+import { UploadNetworkState } from '../../../../../uploads/resumableUpload';
 import { Folder } from '../../../../../models/Folder';
 
 const DEFAULT_PHOTO_POLL_INTERVAL = 20000;
@@ -19,14 +20,25 @@ export const PhotoGalleryController = ({
     onUploadCancelled,
     event,
     onTotalChanged,
+    canEdit = true,
+    showFilters = true,
     refreshToken = 0
 }: {
     eventId: string;
     isUploading: boolean;
-    onUpload: (blob: Blob, metadata: any) => Promise<any>;
+    onUpload: (
+        blob: Blob,
+        metadata: any,
+        onProgress?: (loaded: number, total: number) => void,
+        photoId?: string,
+        onNetworkState?: (state: UploadNetworkState) => void
+    ) => Promise<any>;
     onUploadCancelled: () => void;
     event: EventData;
     onTotalChanged?: (total: number) => void;
+    /** False hides photo-editing controls (tags, people) */
+    canEdit?: boolean;
+    showFilters?: boolean;
     /** Increment to pull in newly uploaded photos right away */
     refreshToken?: number;
 }) => {
@@ -140,18 +152,20 @@ export const PhotoGalleryController = ({
             {isUploading && (
                 <PhotoUploader
                     eventId={eventId}
-                    onUploadImage={async (blob, metadata) => {
-                        await onUpload(blob, metadata);
+                    onUploadImage={async (blob, metadata, onProgress, photoId, onNetworkState) => {
+                        await onUpload(blob, metadata, onProgress, photoId, onNetworkState);
                         pollNewPhotos();
                     }}
-                    onUploadVideo={async (blob, metadata) => {
-                        await onUpload(blob, metadata);
+                    onUploadVideo={async (blob, metadata, onProgress, photoId, onNetworkState) => {
+                        await onUpload(blob, metadata, onProgress, photoId, onNetworkState);
                         pollNewPhotos();
                     }}
                     onClose={() => onUploadCancelled()}
                 />
             )}
             <PhotoGallery
+                canEdit={canEdit}
+                showFilters={showFilters}
                 photos={photos}
                 hasMorePhotos={hasMorePhotos}
                 onPhotoUpdated={onPhotoUpdated}

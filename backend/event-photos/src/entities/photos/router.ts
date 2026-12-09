@@ -3,8 +3,19 @@ import { controllers } from '../../dependencies';
 import { requireRoles } from '../../middleware/RequireRoles';
 import { Roles } from '../../utils/constants';
 import multer from 'multer';
+import rateLimit from 'express-rate-limit';
+import { uploadGuard } from '../../middleware/uploadGuard';
 
-const upload = multer();
+// Legacy multipart upload: the whole file is held in memory, so cap it. Resumable uploads
+// (below) go straight to storage and are not limited by this.
+const upload = multer({ limits: { fileSize: 250 * 1024 * 1024 } });
+// Guests at a venue often share one public IP, so this is generous; it only stops abuse.
+const startUploadLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 const secureRouter = express.Router();
 secureRouter.delete(
   '/event/:eventId/photos/:photoId',
@@ -65,17 +76,31 @@ publicRouter.get(
   controllers.photos.loadPhoto.bind(controllers.photos)
 );
 publicRouter.post(
+  '/events/:eventId/photos/uploads',
+  ...uploadGuard,
+  startUploadLimiter,
+  controllers.photos.startUpload.bind(controllers.photos)
+);
+publicRouter.post(
+  '/events/:eventId/photos/:photoId/complete',
+  ...uploadGuard,
+  controllers.photos.completeUpload.bind(controllers.photos)
+);
+publicRouter.post(
   '/events/:eventId/photos',
+  ...uploadGuard,
   upload.single('photo'),
   controllers.photos.addPhoto.bind(controllers.photos)
 );
 publicRouter.post(
   '/events/:eventId/photos/batch',
+  ...uploadGuard,
   upload.array('photos'),
   controllers.photos.batchAddPhoto.bind(controllers.photos)
 );
 publicRouter.put(
   '/events/:eventId/photos/:photoId',
+  ...uploadGuard,
   controllers.photos.updatePhoto.bind(controllers.photos)
 );
 

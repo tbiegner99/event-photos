@@ -1,6 +1,13 @@
-import { Drawer, IconButton, useTheme } from '@mui/material';
+import { Drawer, IconButton, alpha, useTheme } from '@mui/material';
 import React from 'react';
-import { ChevronLeft, ChevronRight, Close, InfoOutlined } from '@mui/icons-material';
+import {
+    ChevronLeft,
+    ChevronRight,
+    Close,
+    InfoOutlined,
+    ZoomIn,
+    ZoomOut
+} from '@mui/icons-material';
 import { useGesture } from '@use-gesture/react';
 import styles from './fullscreenPhotoViewer.css';
 import { Photo } from '../../../../../models/Photo';
@@ -14,13 +21,15 @@ export const FullscreenPhotoViewer = ({
     photos,
     onSelectionChanged,
     onClose,
-    onPhotoUpdated
+    onPhotoUpdated,
+    canEdit = true
 }: {
     selected: Photo | null;
     photos: Photo[];
     onSelectionChanged: (photo: Photo) => void;
     onClose: () => void;
     onPhotoUpdated: (photo: Photo) => void;
+    canEdit?: boolean;
     open: boolean;
 }) => {
     const muiTheme = useTheme();
@@ -141,7 +150,10 @@ export const FullscreenPhotoViewer = ({
             open={open}
             anchor="right"
             variant="persistent"
-            PaperProps={{ className: styles.paper }}
+            PaperProps={{
+                className: styles.paper,
+                style: { background: muiTheme.palette.background.default }
+            }}
         >
             <AddTagController
                 open={addTag}
@@ -155,7 +167,19 @@ export const FullscreenPhotoViewer = ({
                 onPhotoUpdated={onPhotoUpdated}
                 onClose={() => setAddPeople(false)}
             />
-            <div className={styles.viewer}>
+            <div
+                className={styles.viewer}
+                style={
+                    {
+                        '--v-bg': muiTheme.palette.background.default,
+                        '--v-fg': muiTheme.palette.text.primary,
+                        '--v-chrome': alpha(muiTheme.palette.background.paper, 0.8),
+                        '--v-chrome-solid': alpha(muiTheme.palette.background.paper, 0.95),
+                        '--v-accent': muiTheme.palette.primary.main,
+                        '--v-font': muiTheme.typography.fontFamily
+                    } as React.CSSProperties
+                }
+            >
                 <div className={styles.topBar}>
                     <IconButton className={styles.light} onClick={onClose}>
                         <Close />
@@ -164,6 +188,30 @@ export const FullscreenPhotoViewer = ({
                         {selectedIndex + 1} / {photos.length}
                     </span>
                     <div className={styles.topActions}>
+                        {!selected.contentType.startsWith('video') && (
+                            <>
+                                <IconButton
+                                    className={styles.light}
+                                    aria-label="Zoom out"
+                                    disabled={zoom.scale <= 1}
+                                    onClick={() =>
+                                        setZoom((z) => clampZoom(z.scale / 1.5, z.x, z.y))
+                                    }
+                                >
+                                    <ZoomOut />
+                                </IconButton>
+                                <IconButton
+                                    className={styles.light}
+                                    aria-label="Zoom in"
+                                    disabled={zoom.scale >= MAX_SCALE}
+                                    onClick={() =>
+                                        setZoom((z) => clampZoom(z.scale * 1.5, z.x, z.y))
+                                    }
+                                >
+                                    <ZoomIn />
+                                </IconButton>
+                            </>
+                        )}
                         <IconButton className={styles.light} onClick={() => setShowInfo((v) => !v)}>
                             <InfoOutlined />
                         </IconButton>
@@ -235,6 +283,7 @@ export const FullscreenPhotoViewer = ({
                     </div>
                     <PhotoMetadata
                         photo={selected}
+                        canEdit={canEdit}
                         onAddTag={() => setAddTag(true)}
                         onAddPeople={() => setAddPeople(true)}
                     />

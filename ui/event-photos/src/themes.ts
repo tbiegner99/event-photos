@@ -1,6 +1,8 @@
 import { createTheme, Theme, ThemeOptions } from '@mui/material';
-import { theme as defaultTheme } from './theme';
 
+import '@fontsource/dm-sans/latin-400.css';
+import '@fontsource/dm-sans/latin-500.css';
+import '@fontsource/dm-sans/latin-700.css';
 import '@fontsource/cormorant-garamond/latin-500.css';
 import '@fontsource/cormorant-garamond/latin-600.css';
 import '@fontsource/lato/latin-400.css';
@@ -21,16 +23,26 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/nunito/latin-400.css';
 import '@fontsource/nunito/latin-700.css';
+import '@fontsource/mountains-of-christmas/latin-400.css';
+import '@fontsource/mountains-of-christmas/latin-700.css';
+import '@fontsource/oswald/latin-500.css';
+import '@fontsource/oswald/latin-600.css';
+import '@fontsource/baloo-2/latin-500.css';
+import '@fontsource/baloo-2/latin-700.css';
+import '@fontsource/creepster/latin-400.css';
 
-export const DEFAULT_THEME_ID = 'none';
+/** Used for any event that has no theme chosen (or one that no longer exists). */
+export const DEFAULT_THEME_ID = 'default';
 
 interface ThemeSpec {
     id: string;
     label: string;
-    group: 'Weddings' | 'General';
+    group: 'Weddings' | 'Holidays & Parties' | 'General';
     /** Colors shown as swatches in the picker */
     swatches: string[];
     headingFont?: string;
+    /** Weight to use for headings; defaults to 600. Match a weight the font actually ships. */
+    headingWeight?: number;
     bodyFont?: string;
     radius?: number;
     palette: NonNullable<ThemeOptions['palette']>;
@@ -40,6 +52,23 @@ const serif = (name: string) => `'${name}', Georgia, 'Times New Roman', serif`;
 const sans = (name: string) => `'${name}', 'Helvetica Neue', Arial, sans-serif`;
 
 const SPECS: ThemeSpec[] = [
+    {
+        id: 'default',
+        label: 'Default',
+        group: 'General',
+        swatches: ['#f6f7f9', '#2563eb', '#111827'],
+        headingFont: sans('DM Sans'),
+        headingWeight: 700,
+        bodyFont: sans('DM Sans'),
+        radius: 10,
+        palette: {
+            mode: 'light',
+            primary: { main: '#2563eb' },
+            secondary: { main: '#475569' },
+            background: { default: '#f6f7f9', paper: '#ffffff' },
+            text: { primary: '#111827', secondary: '#6b7280' }
+        }
+    },
     {
         id: 'classic-ivory',
         label: 'Classic Ivory',
@@ -135,11 +164,78 @@ const SPECS: ThemeSpec[] = [
             background: { default: '#fff8ec', paper: '#ffffff' },
             text: { primary: '#2d2a32', secondary: '#6d6877' }
         }
+    },
+    {
+        id: 'holiday',
+        label: 'Holiday',
+        group: 'Holidays & Parties',
+        swatches: ['#fbf8f3', '#b3202a', '#1f5d3a'],
+        headingFont: serif('Mountains of Christmas'),
+        headingWeight: 700,
+        bodyFont: sans('Lato'),
+        radius: 8,
+        palette: {
+            mode: 'light',
+            primary: { main: '#b3202a' },
+            secondary: { main: '#1f5d3a' },
+            background: { default: '#fbf8f3', paper: '#ffffff' },
+            text: { primary: '#2b2420', secondary: '#6c5f57' }
+        }
+    },
+    {
+        id: 'fourth-of-july',
+        label: '4th of July',
+        group: 'Holidays & Parties',
+        swatches: ['#fbfaf6', '#1b2a5c', '#c8102e'],
+        headingFont: sans('Oswald'),
+        bodyFont: sans('Work Sans'),
+        radius: 4,
+        palette: {
+            mode: 'light',
+            primary: { main: '#1b2a5c' },
+            secondary: { main: '#c8102e' },
+            background: { default: '#fbfaf6', paper: '#ffffff' },
+            text: { primary: '#1a1f36', secondary: '#5a6075' }
+        }
+    },
+    {
+        id: 'birthday',
+        label: 'Birthday',
+        group: 'Holidays & Parties',
+        swatches: ['#fff7fb', '#e91e8c', '#ffc933'],
+        headingFont: sans('Baloo 2'),
+        headingWeight: 700,
+        bodyFont: sans('Nunito'),
+        radius: 16,
+        palette: {
+            mode: 'light',
+            primary: { main: '#e91e8c' },
+            secondary: { main: '#7b3fe4' },
+            background: { default: '#fff7fb', paper: '#ffffff' },
+            text: { primary: '#2d1f3a', secondary: '#7a6a88' }
+        }
+    },
+    {
+        id: 'halloween',
+        label: 'Halloween',
+        group: 'Holidays & Parties',
+        swatches: ['#14101c', '#ff7a1a', '#8e5bd9'],
+        headingFont: sans('Creepster'),
+        headingWeight: 400,
+        bodyFont: sans('Nunito'),
+        radius: 10,
+        palette: {
+            mode: 'dark',
+            primary: { main: '#ff7a1a' },
+            secondary: { main: '#8e5bd9' },
+            background: { default: '#14101c', paper: '#201a2c' },
+            text: { primary: '#f3ece4', secondary: '#b3a8c2' }
+        }
     }
 ];
 
 const build = (spec: ThemeSpec): Theme => {
-    const heading = { fontFamily: spec.headingFont, fontWeight: 600 };
+    const heading = { fontFamily: spec.headingFont, fontWeight: spec.headingWeight ?? 600 };
     return createTheme({
         palette: spec.palette,
         shape: { borderRadius: spec.radius ?? 4 },
@@ -158,19 +254,16 @@ const build = (spec: ThemeSpec): Theme => {
 
 const built = new Map<string, Theme>();
 
-/** Options for the admin picker; "none" is the original look. */
-export const THEME_OPTIONS = [
-    { id: DEFAULT_THEME_ID, label: 'None (default)', group: 'General', swatches: [] as string[] },
-    ...SPECS.map(({ id, label, group, swatches }) => ({ id, label, group, swatches }))
-];
-
-export const isThemed = (id?: string | null) => Boolean(id && SPECS.some((s) => s.id === id));
+/** Options for the admin picker. */
+export const THEME_OPTIONS = SPECS.map(({ id, label, group, swatches }) => ({
+    id,
+    label,
+    group,
+    swatches
+}));
 
 export const getEventTheme = (id?: string | null): Theme => {
-    const spec = SPECS.find((s) => s.id === id);
-    if (!spec) {
-        return defaultTheme;
-    }
+    const spec = SPECS.find((s) => s.id === id) ?? SPECS.find((s) => s.id === DEFAULT_THEME_ID)!;
     if (!built.has(spec.id)) {
         built.set(spec.id, build(spec));
     }

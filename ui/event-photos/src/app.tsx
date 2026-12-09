@@ -5,8 +5,8 @@ import { ViewportContextProvider } from './ui/context/ViewportContext';
 import SuperTokens from 'supertokens-auth-react';
 import EmailPassword from 'supertokens-auth-react/recipe/emailpassword';
 import Session from 'supertokens-auth-react/recipe/session';
-import { ThemeProvider, Typography } from '@mui/material';
-import { theme } from './theme';
+import { CssBaseline, ThemeProvider, Typography } from '@mui/material';
+import { DEFAULT_THEME_ID, getEventTheme } from './themes';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { AuthorProvider } from './ui/context/AuthorContext';
@@ -32,7 +32,8 @@ SuperTokens.init({
 export function Main(props: any) {
     return (
         <LocalizationProvider dateAdapter={AdapterDayjs}>
-            <ThemeProvider theme={theme}>
+            <ThemeProvider theme={getEventTheme(DEFAULT_THEME_ID)}>
+                <CssBaseline />
                 <ViewportContextProvider>
                     <App {...props} />
                 </ViewportContextProvider>

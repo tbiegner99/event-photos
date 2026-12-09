@@ -1,4 +1,5 @@
 import express from 'express';
+import { uploadGuard } from '../../middleware/uploadGuard';
 import { controllers } from '../../dependencies';
 import { requireRoles } from '../../middleware/RequireRoles';
 import { Roles } from '../../utils/constants';
@@ -46,6 +47,7 @@ publicRouter.get(
 );
 publicRouter.post(
   '/events/:eventId/folders',
+  ...uploadGuard,
   controllers.folders.createFolderPublic.bind(controllers.folders)
 );
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import styles from './photoUploader.css';
-import { Badge, Box, Button, CircularProgress, Drawer, Fab, Link, Typography } from '@mui/material';
+import { Badge, Box, Button, Drawer, Fab, LinearProgress, Link, Typography } from '@mui/material';
 import { FlexColumn, FlexRow } from '../containers/Flex';
 import {
     Check,
@@ -21,8 +21,43 @@ import dayjs from 'dayjs';
 import { AddTagModal } from '../../pages/public/event/photoGallery/addTagModal/AddTagModal';
 import { meta } from 'eslint-plugin-prettier';
 import { Services } from '../../../dependencies';
+import { v4 } from 'uuid';
+import { UploadNetworkState } from '../../../uploads/resumableUpload';
+import { useWakeLock } from '../../../utils/useWakeLock';
+import {
+    appendRecordingChunk,
+    discardRecording,
+    startRecordingStore
+} from '../../../uploads/uploadStore';
 
 dayjs.extend(duration);
+
+// In-app capture favors upload size; the phone's own camera app is there for full quality.
+const PHOTO_JPEG_QUALITY = 0.92;
+const VIDEO_BITS_PER_SECOND = 8_000_000;
+const MAX_RECORDING_MS = 10 * 60 * 1000;
+const RECORDING_WARNING_MS = 30 * 1000;
+const RECORDER_TIMESLICE_MS = 1000;
+// Preferred first: smaller VP9 WebM where supported, then MP4 (Safari), then any WebM.
+const RECORDER_MIME_CANDIDATES = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp9',
+    'video/mp4;codecs=avc1',
+    'video/mp4',
+    'video/webm'
+];
+const canRecordVideo = () => typeof MediaRecorder !== 'undefined';
+const pickRecorderMimeType = (): string | undefined =>
+    RECORDER_MIME_CANDIDATES.find((type) => MediaRecorder.isTypeSupported?.(type));
+
+type ProgressHandler = (loaded: number, total: number) => void;
+type UploadCallback = (
+    blob: Blob,
+    metadata: any,
+    onProgress?: ProgressHandler,
+    photoId?: string,
+    onNetworkState?: (state: UploadNetworkState) => void
+) => Promise<any>;
 
 export const PhotoUploader = ({
     eventId,
@@ -32,8 +67,8 @@ export const PhotoUploader = ({
 }: {
     eventId: string;
     onClose: () => void;
-    onUploadImage: (image: Blob, metadata: any) => Promise<any>;
-    onUploadVideo: (video: Blob, metadata: any) => Promise<any>;
+    onUploadImage: UploadCallback;
+    onUploadVideo: UploadCallback;
 }) => {
     const [metadata, setMetadata] = React.useState<any>({
         keywords: [],
@@ -42,8 +77,15 @@ export const PhotoUploader = ({
     const [addingTag, setAddingTag] = React.useState(false);
     const [addingPeople, setAddingPeople] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
+    const [uploadPercent, setUploadPercent] = React.useState<number | null>(null);
+    const [uploadNetwork, setUploadNetwork] = React.useState<UploadNetworkState>('ok');
+    // one id per capture, reused on retry so a re-sent upload resumes instead of duplicating
+    const captureId = React.useRef(v4());
+    const chunkSeq = React.useRef(0);
+    useWakeLock(isUploading);
     const [videoSize, setVideoSize] = React.useState<[number, number]>([0, 0]);
     const [isRecording, setIsRecording] = React.useState(false);
+    const [recordError, setRecordError] = React.useState<string | null>(null);
     const [stream, setStream] = React.useState<MediaStream | null>(null);
     const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('environment');
     const [image, setImage] = React.useState<string | null>(null);
@@ -92,30 +134,77 @@ export const PhotoUploader = ({
             loadPeople();
         }
     }, [eventId]);
+    useEffect(
+        () => () => {
+            if (recordingTimer.current) {
+                clearInterval(recordingTimer.current);
+            }
+        },
+        []
+    );
     const startRecording = () => {
-        var options = { mimeType: 'video/webm;codecs=vp9', bitsPerSecond: 16000000 };
-        const recorder = new MediaRecorder(stream!, options);
+        setRecordError(null);
+        if (!canRecordVideo()) {
+            setRecordError('Video recording is not supported in this browser.');
+            return false;
+        }
+        let recorder: MediaRecorder;
+        try {
+            const mimeType = pickRecorderMimeType();
+            recorder = new MediaRecorder(stream!, {
+                ...(mimeType ? { mimeType } : {}),
+                bitsPerSecond: VIDEO_BITS_PER_SECOND
+            });
+        } catch (err) {
+            console.error('Unable to start recording', err);
+            setRecordError('Unable to start recording on this device.');
+            return false;
+        }
         recorder.ondataavailable = onDataReceived;
+        recorder.onstop = () => {
+            // the final chunk is only delivered right before onstop, so build the clip here
+            const type = (recorder.mimeType || 'video/webm').split(';')[0];
+            const blob = new Blob(recordedData.current || [], { type });
+            video.current = blob;
+            recordedData.current = null;
+            setVideoUrl(URL.createObjectURL(blob));
+        };
         mediaRecorder.current = recorder;
         recordedData.current = [];
+        // also write the recording to the browser's storage as it goes, so a killed tab can
+        // still recover it (the id doubles as the photo id used for the upload)
+        chunkSeq.current = 0;
+        startRecordingStore({
+            id: captureId.current,
+            eventId,
+            mimeType: recorder.mimeType || 'video/webm',
+            startedAt: Date.now()
+        });
         startRecordingTime.current = Date.now();
         setRecordingTime(0);
-        recorder.start(10);
+        recorder.start(RECORDER_TIMESLICE_MS);
         recordingTimer.current = window.setInterval(() => {
-            setRecordingTime(Date.now() - startRecordingTime.current!);
-        }, 10);
+            const elapsed = Date.now() - startRecordingTime.current!;
+            setRecordingTime(elapsed);
+            if (elapsed >= MAX_RECORDING_MS) {
+                stopRecording();
+            }
+        }, 100);
+        return true;
     };
     const stopRecording = () => {
-        mediaRecorder.current?.stop();
-        const blob = new Blob(recordedData.current!, { type: 'video/webm' });
-        const url = URL.createObjectURL(blob);
-        video.current = blob;
-        recordedData.current = null;
-        setVideoUrl(url);
-        clearInterval(recordingTimer.current!);
+        if (recordingTimer.current) {
+            clearInterval(recordingTimer.current);
+            recordingTimer.current = null;
+        }
+        setIsRecording(false);
+        if (mediaRecorder.current?.state !== 'inactive') {
+            mediaRecorder.current?.stop();
+        }
     };
     const onDataReceived = (event: BlobEvent) => {
         recordedData.current?.push(event.data);
+        appendRecordingChunk(captureId.current, chunkSeq.current++, event.data);
     };
     const takePicture = () => {
         let canvas = canvasRef.current!;
@@ -135,14 +224,22 @@ export const PhotoUploader = ({
         }
     };
     const getCanvasData = () => {
+        // a retry must send the same bytes, so reuse the encoded photo from the first attempt
+        if (imageData.current) {
+            return Promise.resolve(imageData.current);
+        }
         return new Promise<Blob>((resolve) => {
             const startTime = Date.now();
-            canvasRef.current!.toBlob((blob) => {
-                imageData.current = blob;
-                console.log('Blob time', Date.now() - startTime);
-                setImage(URL.createObjectURL(blob!));
-                resolve(blob!);
-            });
+            canvasRef.current!.toBlob(
+                (blob) => {
+                    imageData.current = blob;
+                    console.log('Blob time', Date.now() - startTime);
+                    setImage(URL.createObjectURL(blob!));
+                    resolve(blob!);
+                },
+                'image/jpeg',
+                PHOTO_JPEG_QUALITY
+            );
         });
     };
     const stopStream = () => {
@@ -269,10 +366,13 @@ export const PhotoUploader = ({
         }
     );
     const reset = () => {
+        discardRecording(captureId.current); // a thrown-away capture needs no recovery
+        captureId.current = v4();
         stopStream();
         video.current = null;
         imageData.current = null;
         setRecordingTime(null);
+        setRecordError(null);
         startRecordingTime.current = null;
         setImage(null);
         setVideoUrl(null);
@@ -315,6 +415,12 @@ export const PhotoUploader = ({
         }
     };
 
+    const trackProgress: ProgressHandler = (loaded, total) => {
+        if (total > 0) {
+            setUploadPercent(Math.min(100, Math.round((loaded / total) * 100)));
+        }
+    };
+
     const renderToolBar = () => {
         return image == null && videoUrl == null ? (
             <>
@@ -325,14 +431,13 @@ export const PhotoUploader = ({
                     <PhotoCamera />
                 </Fab>
                 <Fab
-                    disabled={!ready}
+                    disabled={!ready || !canRecordVideo()}
                     onClick={() => {
                         if (isRecording) {
                             stopRecording();
-                        } else {
-                            startRecording();
+                        } else if (startRecording()) {
+                            setIsRecording(true);
                         }
-                        setIsRecording(!isRecording);
                     }}
                 >
                     {isRecording ? <Square /> : <Circle htmlColor="#cc0000" />}
@@ -362,9 +467,21 @@ export const PhotoUploader = ({
                         try {
                             if (image) {
                                 const blob = await getCanvasData();
-                                await onUploadImage(blob, metadata);
+                                await onUploadImage(
+                                    blob,
+                                    metadata,
+                                    trackProgress,
+                                    captureId.current,
+                                    setUploadNetwork
+                                );
                             } else if (videoUrl) {
-                                await onUploadVideo(video.current!, metadata);
+                                await onUploadVideo(
+                                    video.current!,
+                                    metadata,
+                                    trackProgress,
+                                    captureId.current,
+                                    setUploadNetwork
+                                );
                             }
                             reset();
                         } catch (e) {
@@ -463,6 +580,21 @@ export const PhotoUploader = ({
                         }}
                     ></canvas>
                     {renderPreview()}
+                    {recordError && (
+                        <Typography
+                            color="error"
+                            style={{
+                                position: 'absolute',
+                                top: 12,
+                                left: 12,
+                                right: 12,
+                                textAlign: 'center',
+                                zIndex: 2
+                            }}
+                        >
+                            {recordError}
+                        </Typography>
+                    )}
                     {cameraError && image === null && videoUrl === null && (
                         <FlexColumn
                             alignItems="center"
@@ -523,6 +655,21 @@ export const PhotoUploader = ({
                                         <Typography color="white">
                                             {formatRecordingTime(recordingTime)}
                                         </Typography>
+                                        {isRecording &&
+                                            MAX_RECORDING_MS - recordingTime <=
+                                                RECORDING_WARNING_MS && (
+                                                <Typography color="orange" variant="caption">
+                                                    Stops automatically in{' '}
+                                                    {Math.max(
+                                                        0,
+                                                        Math.ceil(
+                                                            (MAX_RECORDING_MS - recordingTime) /
+                                                                1000
+                                                        )
+                                                    )}
+                                                    s
+                                                </Typography>
+                                            )}
                                     </>
                                 )}
                             </FlexColumn>
@@ -535,7 +682,24 @@ export const PhotoUploader = ({
                         justifyContent={'space-evenly'}
                         alignItems="flex-start"
                     >
-                        {isUploading ? <CircularProgress /> : renderToolBar()}
+                        {isUploading ? (
+                            <FlexColumn gap={10} alignItems="center" style={{ width: '70%' }}>
+                                <Typography color="white">
+                                    Uploading{uploadPercent !== null ? ` ${uploadPercent}%` : '...'}
+                                    {uploadNetwork === 'offline' && ' – waiting for connection'}
+                                    {uploadNetwork === 'retrying' && ' – reconnecting'}
+                                </Typography>
+                                <LinearProgress
+                                    style={{ width: '100%' }}
+                                    variant={
+                                        uploadPercent === null ? 'indeterminate' : 'determinate'
+                                    }
+                                    value={uploadPercent ?? 0}
+                                />
+                            </FlexColumn>
+                        ) : (
+                            renderToolBar()
+                        )}
                     </FlexRow>
                 </FlexColumn>
             </Drawer>

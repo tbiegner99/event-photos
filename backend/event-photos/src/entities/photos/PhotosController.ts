@@ -10,6 +10,7 @@ import { CommonFilter, PageInfo } from 'models/types';
 import dayjs from 'dayjs';
 import { PhotoFilter } from './models';
 import { FoldersService } from '../folders/FoldersService';
+import { parseStartUpload } from './uploads';
 
 export class PhotosController {
   constructor(
@@ -129,6 +130,31 @@ export class PhotosController {
     }
     res.sendStatus(HTTPStatus.CREATED);
   }
+  /** Step 1 of a resumable upload: register the photo and get a session to send the bytes to. */
+  async startUpload(req: SessionRequest, res: Response, next: NextFunction) {
+    const { eventId } = req.params;
+    const body = parseStartUpload(req.body);
+    const userId = req.session?.getUserId();
+    if (!body.author && userId) {
+      const userInfo = await UserMetadata.getUserMetadata(userId);
+      body.author = userId;
+      body.authorName = `${userInfo?.metadata.first_name || ''} ${userInfo?.metadata.last_name || ''}`;
+    }
+    const result = await this.eventsService.startUpload(eventId, body, req.get('origin'));
+    res.status(HTTPStatus.OK).send(result);
+  }
+
+  /** Step 3: the bytes are in the bucket; verify, thumbnail and publish. Safe to call twice. */
+  async completeUpload(req: SessionRequest, res: Response, next: NextFunction) {
+    const { eventId, photoId } = req.params;
+    const folderId = typeof req.body?.folderId === 'string' ? req.body.folderId : undefined;
+    await this.eventsService.completeUpload(eventId, photoId);
+    if (folderId) {
+      await this.foldersService.assignPhotosToFolder(folderId, [photoId]);
+    }
+    res.status(HTTPStatus.OK).send({ photoId, status: 'complete' });
+  }
+
   async batchAddPhoto(req: SessionRequest, res: Response, next: NextFunction) {}
   async updatePhoto(req: SessionRequest, res: Response, next: NextFunction) {}
 }

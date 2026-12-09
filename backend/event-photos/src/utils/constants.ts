@@ -5,7 +5,9 @@ export class HTTPStatus {
   static BAD_REQUEST: number = 400;
   static UNAUTHORIZED: number = 401;
   static FORBIDDEN: number = 403;
+  static NOT_FOUND: number = 404;
   static CONFLICT: number = 409;
+  static PAYLOAD_TOO_LARGE: number = 413;
   static SERVER_ERROR: number = 500;
 }
 

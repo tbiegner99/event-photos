@@ -1,3 +1,4 @@
+import { UploadNetworkState } from '../uploads/resumableUpload';
 import { EventsDatasource } from '../datasources/events/EventsDatasource';
 import { PhotosDatasource } from '../datasources/photos/PhotosDatasource';
 import { FoldersDatasource } from '../datasources/folders/FoldersDatasource';
@@ -70,9 +71,10 @@ export class EventsService {
     async uploadPhoto(
         photo: Photo,
         onProgress?: (loaded: number, total: number) => void,
-        signal?: AbortSignal
+        signal?: AbortSignal,
+        onNetworkState?: (state: UploadNetworkState) => void
     ) {
-        await this.photosDatasource.addPhoto(photo, onProgress, signal);
+        await this.photosDatasource.uploadPhoto(photo, { onProgress, signal, onNetworkState });
     }
     async updatePhoto(photo: Photo) {
         await this.photosDatasource.addPhoto(photo);

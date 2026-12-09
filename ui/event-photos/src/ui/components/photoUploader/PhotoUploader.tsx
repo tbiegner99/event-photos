@@ -27,6 +27,20 @@ dayjs.extend(duration);
 // In-app capture favors upload size; the phone's own camera app is there for full quality.
 const PHOTO_JPEG_QUALITY = 0.92;
 const VIDEO_BITS_PER_SECOND = 8_000_000;
+const MAX_RECORDING_MS = 10 * 60 * 1000;
+const RECORDING_WARNING_MS = 30 * 1000;
+const RECORDER_TIMESLICE_MS = 1000;
+// Preferred first: smaller VP9 WebM where supported, then MP4 (Safari), then any WebM.
+const RECORDER_MIME_CANDIDATES = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp9',
+    'video/mp4;codecs=avc1',
+    'video/mp4',
+    'video/webm'
+];
+const canRecordVideo = () => typeof MediaRecorder !== 'undefined';
+const pickRecorderMimeType = (): string | undefined =>
+    RECORDER_MIME_CANDIDATES.find((type) => MediaRecorder.isTypeSupported?.(type));
 
 type ProgressHandler = (loaded: number, total: number) => void;
 
@@ -51,6 +65,7 @@ export const PhotoUploader = ({
     const [uploadPercent, setUploadPercent] = React.useState<number | null>(null);
     const [videoSize, setVideoSize] = React.useState<[number, number]>([0, 0]);
     const [isRecording, setIsRecording] = React.useState(false);
+    const [recordError, setRecordError] = React.useState<string | null>(null);
     const [stream, setStream] = React.useState<MediaStream | null>(null);
     const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('environment');
     const [image, setImage] = React.useState<string | null>(null);
@@ -99,27 +114,64 @@ export const PhotoUploader = ({
             loadPeople();
         }
     }, [eventId]);
+    useEffect(
+        () => () => {
+            if (recordingTimer.current) {
+                clearInterval(recordingTimer.current);
+            }
+        },
+        []
+    );
     const startRecording = () => {
-        var options = { mimeType: 'video/webm;codecs=vp9', bitsPerSecond: VIDEO_BITS_PER_SECOND };
-        const recorder = new MediaRecorder(stream!, options);
+        setRecordError(null);
+        if (!canRecordVideo()) {
+            setRecordError('Video recording is not supported in this browser.');
+            return false;
+        }
+        let recorder: MediaRecorder;
+        try {
+            const mimeType = pickRecorderMimeType();
+            recorder = new MediaRecorder(stream!, {
+                ...(mimeType ? { mimeType } : {}),
+                bitsPerSecond: VIDEO_BITS_PER_SECOND
+            });
+        } catch (err) {
+            console.error('Unable to start recording', err);
+            setRecordError('Unable to start recording on this device.');
+            return false;
+        }
         recorder.ondataavailable = onDataReceived;
+        recorder.onstop = () => {
+            // the final chunk is only delivered right before onstop, so build the clip here
+            const type = (recorder.mimeType || 'video/webm').split(';')[0];
+            const blob = new Blob(recordedData.current || [], { type });
+            video.current = blob;
+            recordedData.current = null;
+            setVideoUrl(URL.createObjectURL(blob));
+        };
         mediaRecorder.current = recorder;
         recordedData.current = [];
         startRecordingTime.current = Date.now();
         setRecordingTime(0);
-        recorder.start(10);
+        recorder.start(RECORDER_TIMESLICE_MS);
         recordingTimer.current = window.setInterval(() => {
-            setRecordingTime(Date.now() - startRecordingTime.current!);
-        }, 10);
+            const elapsed = Date.now() - startRecordingTime.current!;
+            setRecordingTime(elapsed);
+            if (elapsed >= MAX_RECORDING_MS) {
+                stopRecording();
+            }
+        }, 100);
+        return true;
     };
     const stopRecording = () => {
-        mediaRecorder.current?.stop();
-        const blob = new Blob(recordedData.current!, { type: 'video/webm' });
-        const url = URL.createObjectURL(blob);
-        video.current = blob;
-        recordedData.current = null;
-        setVideoUrl(url);
-        clearInterval(recordingTimer.current!);
+        if (recordingTimer.current) {
+            clearInterval(recordingTimer.current);
+            recordingTimer.current = null;
+        }
+        setIsRecording(false);
+        if (mediaRecorder.current?.state !== 'inactive') {
+            mediaRecorder.current?.stop();
+        }
     };
     const onDataReceived = (event: BlobEvent) => {
         recordedData.current?.push(event.data);
@@ -284,6 +336,7 @@ export const PhotoUploader = ({
         video.current = null;
         imageData.current = null;
         setRecordingTime(null);
+        setRecordError(null);
         startRecordingTime.current = null;
         setImage(null);
         setVideoUrl(null);
@@ -342,14 +395,13 @@ export const PhotoUploader = ({
                     <PhotoCamera />
                 </Fab>
                 <Fab
-                    disabled={!ready}
+                    disabled={!ready || !canRecordVideo()}
                     onClick={() => {
                         if (isRecording) {
                             stopRecording();
-                        } else {
-                            startRecording();
+                        } else if (startRecording()) {
+                            setIsRecording(true);
                         }
-                        setIsRecording(!isRecording);
                     }}
                 >
                     {isRecording ? <Square /> : <Circle htmlColor="#cc0000" />}
@@ -480,6 +532,21 @@ export const PhotoUploader = ({
                         }}
                     ></canvas>
                     {renderPreview()}
+                    {recordError && (
+                        <Typography
+                            color="error"
+                            style={{
+                                position: 'absolute',
+                                top: 12,
+                                left: 12,
+                                right: 12,
+                                textAlign: 'center',
+                                zIndex: 2
+                            }}
+                        >
+                            {recordError}
+                        </Typography>
+                    )}
                     {cameraError && image === null && videoUrl === null && (
                         <FlexColumn
                             alignItems="center"
@@ -540,6 +607,21 @@ export const PhotoUploader = ({
                                         <Typography color="white">
                                             {formatRecordingTime(recordingTime)}
                                         </Typography>
+                                        {isRecording &&
+                                            MAX_RECORDING_MS - recordingTime <=
+                                                RECORDING_WARNING_MS && (
+                                                <Typography color="orange" variant="caption">
+                                                    Stops automatically in{' '}
+                                                    {Math.max(
+                                                        0,
+                                                        Math.ceil(
+                                                            (MAX_RECORDING_MS - recordingTime) /
+                                                                1000
+                                                        )
+                                                    )}
+                                                    s
+                                                </Typography>
+                                            )}
                                     </>
                                 )}
                             </FlexColumn>

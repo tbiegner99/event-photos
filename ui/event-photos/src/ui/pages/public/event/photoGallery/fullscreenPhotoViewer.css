@@ -121,3 +121,21 @@
     background-color: transparent !important;
     opacity: 1 !important;
 }
+
+/* larger preview ribbon on desktop */
+@media (min-width: 900px) {
+    .ribbon {
+        gap: 10px;
+        padding: 12px 16px;
+        padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    }
+    .thumb {
+        width: 112px;
+        height: 112px;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    .thumb:hover {
+        opacity: 0.85;
+    }
+}

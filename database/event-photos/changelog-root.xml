@@ -4,4 +4,5 @@
   <include file="changelogs/2025-03-06-add.xml"/>
   <include file="changelogs/2026-07-10-add-event-folders.xml"/>
   <include file="changelogs/2026-07-10-add-photo-folders.xml"/>
+  <include file="changelogs/2026-12-09-photo-upload-status.xml"/>
 </databaseChangeLog>

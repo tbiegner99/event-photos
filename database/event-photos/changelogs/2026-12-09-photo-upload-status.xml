@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+   xmlns:pro="http://www.liquibase.org/xml/ns/pro"
+   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.1.xsd
+      http://www.liquibase.org/xml/ns/pro
+      http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.1.xsd">
+
+  <!--
+    Resumable uploads: a photo row is created as 'pending' when an upload starts and
+    becomes 'complete' once the bytes are in the bucket and the thumbnail exists.
+    The gallery only lists 'complete' photos and orders/filters on completed_date, so a
+    photo that finishes minutes after it started still shows up as "new".
+    Existing rows are already complete.
+  -->
+  <changeSet author="tj" id="2026-12-09-1">
+    <addColumn tableName="event_photos">
+      <column name="status" type="VARCHAR" defaultValue="complete">
+        <constraints nullable="false"/>
+      </column>
+      <column name="completed_date" type="TIMESTAMP WITHOUT TIME ZONE"/>
+      <column name="upload_session_uri" type="TEXT"/>
+    </addColumn>
+  </changeSet>
+  <changeSet author="tj" id="2026-12-09-2">
+    <sql>UPDATE event_photos SET completed_date = created_date WHERE completed_date IS NULL</sql>
+  </changeSet>
+  <changeSet author="tj" id="2026-12-09-3">
+    <createIndex indexName="event_photos_status_completed_idx" tableName="event_photos">
+      <column name="event_id"/>
+      <column name="status"/>
+      <column name="completed_date"/>
+    </createIndex>
+  </changeSet>
+
+</databaseChangeLog>

@@ -18,7 +18,8 @@ export const PhotoGalleryController = ({
     onUpload,
     onUploadCancelled,
     event,
-    onTotalChanged
+    onTotalChanged,
+    refreshToken = 0
 }: {
     eventId: string;
     isUploading: boolean;
@@ -26,6 +27,8 @@ export const PhotoGalleryController = ({
     onUploadCancelled: () => void;
     event: EventData;
     onTotalChanged?: (total: number) => void;
+    /** Increment to pull in newly uploaded photos right away */
+    refreshToken?: number;
 }) => {
     const [pageInfo, setPageInfo] = React.useState({
         page: 0,
@@ -82,7 +85,10 @@ export const PhotoGalleryController = ({
         loadDate.current = new Date();
         console.log('polling', loadedPhotos);
         if (loadedPhotos.data.length > 0) {
-            setPhotos(LoadedItem.loaded([...loadedPhotos.data, ...(photos.item || [])]));
+            const existing = photos.item || [];
+            const known = new Set(existing.map((p) => p.photoId));
+            const fresh = loadedPhotos.data.filter((p) => !known.has(p.photoId));
+            setPhotos(LoadedItem.loaded([...fresh, ...existing]));
             setTotal(loadedPhotos.total);
             onTotalChanged?.(loadedPhotos.total);
         }
@@ -103,6 +109,11 @@ export const PhotoGalleryController = ({
             false
         );
     }, [eventId, tag, author, folder]);
+    useEffect(() => {
+        if (refreshToken > 0) {
+            pollNewPhotos();
+        }
+    }, [refreshToken]);
     useEffect(() => {
         let interval = Number.parseInt(event.config?.pollInterval || DEFAULT_PHOTO_POLL_INTERVAL);
         if (Number.isNaN(interval)) {

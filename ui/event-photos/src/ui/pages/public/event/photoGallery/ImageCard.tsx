@@ -33,7 +33,7 @@ export const ImageCard = ({
                 backgroundSize: 'contain',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'no-repeat',
-                backgroundColor: '#efefef',
+                backgroundColor: 'var(--photo-placeholder, #efefef)',
                 position: 'relative'
             }}
             onClick={onSelect}

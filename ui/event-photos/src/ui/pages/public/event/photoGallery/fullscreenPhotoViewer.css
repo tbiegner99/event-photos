@@ -1,0 +1,117 @@
+.paper {
+    width: 100vw;
+    background: #000 !important;
+    overflow: hidden !important;
+}
+.viewer {
+    position: relative;
+    width: 100vw;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: #000;
+    overflow: hidden;
+}
+.topBar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: linear-gradient(rgba(0, 0, 0, 0.6), transparent);
+}
+.light {
+    color: #fff !important;
+}
+.counter {
+    color: #fff;
+    font-size: 14px;
+}
+.topActions {
+    display: flex;
+    align-items: center;
+}
+.stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    overflow: hidden;
+}
+.media {
+    max-width: 100%;
+    max-height: 100%;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+.ribbon {
+    flex: none;
+    display: flex;
+    gap: 6px;
+    padding: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    overflow-x: auto;
+    background: rgba(0, 0, 0, 0.85);
+    -webkit-overflow-scrolling: touch;
+}
+.thumb {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 4px;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.5;
+    border: 2px solid transparent;
+}
+.thumbActive {
+    opacity: 1;
+    border-color: #fff;
+}
+.info {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    width: 85vw;
+    max-width: 380px;
+    padding: 12px 16px;
+    overflow-y: auto;
+    background: #fff;
+    transform: translateX(100%);
+    transition: transform 0.25s ease;
+}
+.infoOpen {
+    transform: translateX(0);
+}
+.infoHeader {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.navArrow {
+    position: absolute !important;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #fff !important;
+    background: rgba(0, 0, 0, 0.25) !important;
+    opacity: 0.6;
+    z-index: 1;
+}
+.navLeft {
+    left: 6px;
+}
+.navRight {
+    right: 6px;
+}

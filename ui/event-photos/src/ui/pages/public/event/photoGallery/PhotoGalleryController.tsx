@@ -20,6 +20,8 @@ export const PhotoGalleryController = ({
     onUploadCancelled,
     event,
     onTotalChanged,
+    canEdit = true,
+    showFilters = true,
     refreshToken = 0
 }: {
     eventId: string;
@@ -34,6 +36,9 @@ export const PhotoGalleryController = ({
     onUploadCancelled: () => void;
     event: EventData;
     onTotalChanged?: (total: number) => void;
+    /** False hides photo-editing controls (tags, people) */
+    canEdit?: boolean;
+    showFilters?: boolean;
     /** Increment to pull in newly uploaded photos right away */
     refreshToken?: number;
 }) => {
@@ -159,6 +164,8 @@ export const PhotoGalleryController = ({
                 />
             )}
             <PhotoGallery
+                canEdit={canEdit}
+                showFilters={showFilters}
                 photos={photos}
                 hasMorePhotos={hasMorePhotos}
                 onPhotoUpdated={onPhotoUpdated}

@@ -17,7 +17,8 @@ import {
     Typography,
     useTheme
 } from '@mui/material';
-import { getEventTheme, isThemed } from '../../../../themes';
+import { getEventTheme } from '../../../../themes';
+import { useCanChangeEvent } from '../../../../utils/useCanChangeEvent';
 import { UploadNetworkState } from '../../../../uploads/resumableUpload';
 import { useWakeLock } from '../../../../utils/useWakeLock';
 import {
@@ -68,9 +69,9 @@ type EventPageProps = {
 function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
     const onNavigate = useNavigate();
     const muiTheme = useTheme();
-    const themed = isThemed(event.item?.config?.theme);
     const { isMobile } = useViewport();
     const { authorName, author, promptForAuthor, clearAuthor } = useAuthor();
+    const canChange = useCanChangeEvent(eventId, event.item?.config);
     const [isUploading, setIsUploading] = React.useState(false);
     const [uploadFiles, setUploadFiles] = React.useState<File[] | null>(null);
     const [totalPhotos, setTotalPhotos] = React.useState<number | null>(null);
@@ -312,7 +313,16 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
     }
     const showHeroImage = event.item?.config?.showHeroImage !== false;
     return (
-        <section className={styles.appContainer}>
+        <section
+            className={styles.appContainer}
+            style={
+                {
+                    '--ep-paper': muiTheme.palette.background.paper,
+                    '--ep-primary': muiTheme.palette.primary.main,
+                    '--ep-border': muiTheme.palette.divider
+                } as React.CSSProperties
+            }
+        >
             {showHeroImage && (
                 <>
                     <FlexColumn
@@ -343,18 +353,6 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
                             height: '100vh'
                         }}
                     >
-                        <FlexRow justifyContent="flex-end">
-                            <FlexRow gap={10} style={{ marginRight: 10 }}>
-                                <QrCode
-                                    className={styles.login}
-                                    onClick={() => window.open(urls.eventQR(eventId), '_blank')}
-                                />
-                                <UserIcon
-                                    className={styles.login}
-                                    onClick={() => onNavigate(urls.ADMIN)}
-                                />
-                            </FlexRow>
-                        </FlexRow>
                         <FlexRow grow={1}></FlexRow>
 
                         <FlexRow justifyContent="center">
@@ -374,94 +372,94 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
                     </FlexColumn>
                 </>
             )}
-            {!showHeroImage && (
-                <FlexRow justifyContent="flex-end">
-                    <FlexRow gap={10} style={{ margin: 10 }}>
-                        <QrCode
-                            className={styles.login}
-                            onClick={() => window.open(urls.eventQR(eventId), '_blank')}
-                        />
-                        <UserIcon className={styles.login} onClick={() => onNavigate(urls.ADMIN)} />
-                    </FlexRow>
-                </FlexRow>
-            )}
+            <div className={styles.floatingLinks}>
+                <QrCode
+                    className={styles.login}
+                    onClick={() => window.open(urls.eventQR(eventId), '_blank')}
+                />
+                <UserIcon className={styles.login} onClick={() => onNavigate(urls.ADMIN)} />
+            </div>
             <footer
                 id="photoUpload"
                 className={styles.otherContent}
                 style={
-                    themed
-                        ? ({
-                              background: muiTheme.palette.background.default,
-                              color: muiTheme.palette.text.primary,
-                              fontFamily: muiTheme.typography.fontFamily,
-                              '--photo-placeholder': muiTheme.palette.action.selected
-                          } as React.CSSProperties)
-                        : undefined
+                    {
+                        background: muiTheme.palette.background.default,
+                        color: muiTheme.palette.text.primary,
+                        fontFamily: muiTheme.typography.fontFamily,
+                        '--photo-placeholder': muiTheme.palette.action.selected
+                    } as React.CSSProperties
                 }
             >
                 <FlexColumn gap={20} style={{ maxWidth: 1440, margin: '0 auto' }}>
                     <FlexColumn gap={10}>
-                        <H4>Gallery</H4>
+                        <H4>
+                            {event.item?.name
+                                ? `Photo Gallery for ${event.item.name}`
+                                : 'Photo Gallery'}
+                        </H4>
                         {!isMobile && totalPhotos !== null && (
                             <Typography variant="subtitle2" color="text.secondary">
                                 {totalPhotos} {totalPhotos === 1 ? 'photo' : 'photos'}
                             </Typography>
                         )}
-                        <FlexRow gap={10}>
-                            <FileUploader
-                                multiple={true}
-                                accept="image/*,video/*"
-                                icon={<UploadFile />}
-                                title={isMobile ? '' : 'Upload'}
-                                onBeforePrompt={async () => {
-                                    if (!authorName) {
-                                        await promptForAuthor();
-                                    }
-                                }}
-                                onChange={function (file: File[] | null): void {
-                                    setUploadFiles(file);
-                                }}
-                            />
-                            <FileUploader
-                                directory={true}
-                                accept="image/*,video/*"
-                                icon={<CreateNewFolder />}
-                                title={isMobile ? '' : 'Upload Folder'}
-                                onBeforePrompt={async () => {
-                                    if (!authorName) {
-                                        await promptForAuthor();
-                                    }
-                                }}
-                                onChange={function (file: File[] | null): void {
-                                    setUploadFiles(file);
-                                }}
-                            />
-                            <Button
-                                variant={'contained'}
-                                color="primary"
-                                onClick={async () => {
-                                    if (!authorName) {
-                                        await promptForAuthor();
-                                    }
-                                    setIsUploading(true);
-                                }}
-                            >
-                                <FlexRow gap={10}>
-                                    <AddAPhoto />
-                                    {!isMobile && <span>Take</span>}
-                                </FlexRow>
-                            </Button>
-                            {process.env.DEBUG && (
+                        {canChange && (
+                            <FlexRow gap={10}>
+                                <FileUploader
+                                    multiple={true}
+                                    accept="image/*,video/*"
+                                    icon={<UploadFile />}
+                                    title={isMobile ? '' : 'Upload'}
+                                    onBeforePrompt={async () => {
+                                        if (!authorName) {
+                                            await promptForAuthor();
+                                        }
+                                    }}
+                                    onChange={function (file: File[] | null): void {
+                                        setUploadFiles(file);
+                                    }}
+                                />
+                                <FileUploader
+                                    directory={true}
+                                    accept="image/*,video/*"
+                                    icon={<CreateNewFolder />}
+                                    title={isMobile ? '' : 'Upload Folder'}
+                                    onBeforePrompt={async () => {
+                                        if (!authorName) {
+                                            await promptForAuthor();
+                                        }
+                                    }}
+                                    onChange={function (file: File[] | null): void {
+                                        setUploadFiles(file);
+                                    }}
+                                />
                                 <Button
-                                    onClick={() => {
-                                        clearAuthor();
+                                    variant={'contained'}
+                                    color="primary"
+                                    onClick={async () => {
+                                        if (!authorName) {
+                                            await promptForAuthor();
+                                        }
+                                        setIsUploading(true);
                                     }}
                                 >
-                                    DEBUG
+                                    <FlexRow gap={10}>
+                                        <AddAPhoto />
+                                        {!isMobile && <span>Take</span>}
+                                    </FlexRow>
                                 </Button>
-                            )}
-                        </FlexRow>
-                        {uploadQueueTotalBytes === 0 && (
+                                {process.env.DEBUG && (
+                                    <Button
+                                        onClick={() => {
+                                            clearAuthor();
+                                        }}
+                                    >
+                                        DEBUG
+                                    </Button>
+                                )}
+                            </FlexRow>
+                        )}
+                        {canChange && uploadQueueTotalBytes === 0 && (
                             <UnfinishedUploadsBanner
                                 uploads={unfinished}
                                 message={resumeMessage}
@@ -511,7 +509,9 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
                     <Divider />
                     <FlexRow grow={1}>
                         <PhotoGalleryController
-                            isUploading={isUploading}
+                            isUploading={isUploading && canChange}
+                            canEdit={canChange}
+                            showFilters={event.item?.config?.showFilters !== false}
                             onUpload={async (
                                 blob,
                                 metadata,

@@ -1,6 +1,5 @@
 .paper {
     width: 100vw;
-    background: #000 !important;
     overflow: hidden !important;
 }
 .viewer {
@@ -9,7 +8,9 @@
     height: 100dvh;
     display: flex;
     flex-direction: column;
-    background: #000;
+    background: var(--v-bg, #000);
+    color: var(--v-fg, #fff);
+    font-family: var(--v-font, inherit);
     overflow: hidden;
 }
 .topBar {
@@ -22,13 +23,13 @@
     align-items: center;
     justify-content: space-between;
     padding: 6px 8px;
-    background: linear-gradient(rgba(0, 0, 0, 0.6), transparent);
+    background: linear-gradient(var(--v-chrome, rgba(0, 0, 0, 0.6)), transparent);
 }
 .light {
-    color: #fff !important;
+    color: var(--v-fg, #fff) !important;
 }
 .counter {
-    color: #fff;
+    color: var(--v-fg, #fff);
     font-size: 14px;
 }
 .topActions {
@@ -61,7 +62,7 @@
     padding: 8px;
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
     overflow-x: auto;
-    background: rgba(0, 0, 0, 0.85);
+    background: var(--v-chrome-solid, rgba(0, 0, 0, 0.85));
     -webkit-overflow-scrolling: touch;
 }
 .thumb {
@@ -76,7 +77,7 @@
 }
 .thumbActive {
     opacity: 1;
-    border-color: #fff;
+    border-color: var(--v-accent, #fff);
 }
 .info {
     position: absolute;
@@ -104,8 +105,8 @@
     position: absolute !important;
     top: 50%;
     transform: translateY(-50%);
-    color: #fff !important;
-    background: rgba(0, 0, 0, 0.25) !important;
+    color: var(--v-fg, #fff) !important;
+    background: var(--v-chrome, rgba(0, 0, 0, 0.25)) !important;
     opacity: 0.6;
     z-index: 1;
 }
@@ -117,7 +118,7 @@
 }
 
 .light:disabled {
-    color: rgba(255, 255, 255, 0.35) !important;
+    color: color-mix(in srgb, var(--v-fg, #fff) 35%, transparent) !important;
     background-color: transparent !important;
     opacity: 1 !important;
 }

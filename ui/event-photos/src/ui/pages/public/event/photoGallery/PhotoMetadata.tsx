@@ -7,10 +7,12 @@ import { Photo } from '../../../../../models/Photo';
 
 export const PhotoMetadata = ({
     photo,
+    canEdit = true,
     onAddTag,
     onAddPeople
 }: {
     photo: Photo;
+    canEdit?: boolean;
     onAddPeople: () => any;
     onAddTag: () => any;
 }) => {
@@ -57,15 +59,17 @@ export const PhotoMetadata = ({
                         ></Chip>
                     ))}
                 </FlexRow>
-                <Button
-                    onClick={() => {
-                        onAddPeople();
-                    }}
-                    variant="outlined"
-                    style={{ height: 30, minWidth: 20, padding: 5 }}
-                >
-                    <PersonAdd />
-                </Button>
+                {canEdit && (
+                    <Button
+                        onClick={() => {
+                            onAddPeople();
+                        }}
+                        variant="outlined"
+                        style={{ height: 30, minWidth: 20, padding: 5 }}
+                    >
+                        <PersonAdd />
+                    </Button>
+                )}
             </FlexRow>
             <FlexRow gap={10} alignItems="center">
                 <H6>Tags:</H6>
@@ -84,16 +88,18 @@ export const PhotoMetadata = ({
                         ></Chip>
                     ))}
                 </FlexRow>
-                <Button
-                    onClick={() => {
-                        onAddTag();
-                    }}
-                    variant="outlined"
-                    size="small"
-                    style={{ height: 30, minWidth: 20, padding: 5 }}
-                >
-                    <LocalOffer />
-                </Button>
+                {canEdit && (
+                    <Button
+                        onClick={() => {
+                            onAddTag();
+                        }}
+                        variant="outlined"
+                        size="small"
+                        style={{ height: 30, minWidth: 20, padding: 5 }}
+                    >
+                        <LocalOffer />
+                    </Button>
+                )}
             </FlexRow>
         </FlexColumn>
     );

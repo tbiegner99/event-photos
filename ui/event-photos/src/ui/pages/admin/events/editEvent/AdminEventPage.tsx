@@ -467,6 +467,54 @@ export const AdminEventPage = ({
                                 <FormControlLabel
                                     control={
                                         <Switch
+                                            checked={editEvent.config?.showFilters !== false}
+                                            onChange={(evt) => {
+                                                updateConfigAndSave({
+                                                    showFilters: evt.target.checked
+                                                });
+                                            }}
+                                        />
+                                    }
+                                    label="Show filters"
+                                />
+                                <Tooltip
+                                    title={
+                                        'Show the tag, author and folder filters above the gallery. Defaults to on.'
+                                    }
+                                >
+                                    <InfoOutlinedIcon fontSize="small" color="action" />
+                                </Tooltip>
+                            </FlexRow>
+                        </FormControl>
+                        <FormControl size="small">
+                            <FlexRow gap={5} alignItems="center">
+                                <FormControlLabel
+                                    control={
+                                        <Switch
+                                            checked={editEvent.config?.adminOnlyUploads === true}
+                                            onChange={(evt) => {
+                                                updateConfigAndSave({
+                                                    adminOnlyUploads: evt.target.checked
+                                                });
+                                            }}
+                                        />
+                                    }
+                                    label="Only event admins can upload and edit"
+                                />
+                                <Tooltip
+                                    title={
+                                        'When on, anonymous visitors can only view the gallery. Uploading photos and folders and editing tags or people requires signing in as an admin of this event. Defaults to off (anyone can upload).'
+                                    }
+                                >
+                                    <InfoOutlinedIcon fontSize="small" color="action" />
+                                </Tooltip>
+                            </FlexRow>
+                        </FormControl>
+                        <FormControl size="small">
+                            <FlexRow gap={5} alignItems="center">
+                                <FormControlLabel
+                                    control={
+                                        <Switch
                                             checked={editEvent.config?.foldersEnabled === true}
                                             onChange={(evt) => {
                                                 updateConfigAndSave({

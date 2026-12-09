@@ -15,6 +15,8 @@ export const PhotoGallery = ({
     hasMorePhotos,
     onLoadMore,
     onPhotoUpdated,
+    canEdit = true,
+    showFilters = true,
     photos,
     totalPhotos,
     tag,
@@ -29,6 +31,8 @@ export const PhotoGallery = ({
     onFolderChange
 }: {
     onLoadMore: () => void;
+    canEdit?: boolean;
+    showFilters?: boolean;
     onPhotoUpdated: (photo: Photo) => void;
     hasMorePhotos: boolean;
     photos: LoadedItem<Photo[]>;
@@ -74,18 +78,20 @@ export const PhotoGallery = ({
                                 {totalPhotos} {totalPhotos === 1 ? 'photo' : 'photos'}
                             </Typography>
                         )}
-                        <PhotoFilterBar
-                            tag={tag}
-                            author={author}
-                            folder={folder}
-                            tagOptions={tagOptions}
-                            authorOptions={authorOptions}
-                            folderOptions={folderOptions}
-                            foldersEnabled={foldersEnabled}
-                            onTagChange={onTagChange}
-                            onAuthorChange={onAuthorChange}
-                            onFolderChange={onFolderChange}
-                        />
+                        {showFilters && (
+                            <PhotoFilterBar
+                                tag={tag}
+                                author={author}
+                                folder={folder}
+                                tagOptions={tagOptions}
+                                authorOptions={authorOptions}
+                                folderOptions={folderOptions}
+                                foldersEnabled={foldersEnabled}
+                                onTagChange={onTagChange}
+                                onAuthorChange={onAuthorChange}
+                                onFolderChange={onFolderChange}
+                            />
+                        )}
                     </FlexRow>
                     <FlexRow wrap gap={15}>
                         {photos.item?.map((photo) => (
@@ -109,6 +115,7 @@ export const PhotoGallery = ({
                     selected={selected}
                     photos={photos.item || []}
                     onPhotoUpdated={onPhotoUpdated}
+                    canEdit={canEdit}
                     open={viewerOpen}
                     onSelectionChanged={setSelected}
                     onClose={() => setViewerOpen(false)}

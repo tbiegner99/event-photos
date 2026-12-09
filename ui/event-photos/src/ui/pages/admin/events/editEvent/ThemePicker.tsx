@@ -11,7 +11,7 @@ export const ThemePicker = ({
     onChange: (themeId: string) => void;
 }) => {
     const selected = THEME_OPTIONS.some((t) => t.id === value) ? value : DEFAULT_THEME_ID;
-    const groups = ['General', 'Weddings'] as const;
+    const groups = ['General', 'Weddings', 'Holidays & Parties'] as const;
     return (
         <FlexColumn gap={10}>
             <FormLabel>Theme</FormLabel>

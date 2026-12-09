@@ -7,7 +7,8 @@
     "test": "node -r ts-node/register --test $(find src -name '*.test.ts')",
     "dev": "ts-node-dev --inspect=9229 ./src/app.ts",
     "fix-thumbnails": "node --env-file=secrets.env -r ts-node/register ./src/scripts/fixThumbnails.ts",
-    "build": "tsc"
+    "build": "tsc",
+    "cleanup-uploads": "node --env-file=secrets.env -r ts-node/register ./src/scripts/cleanupPendingUploads.ts"
   },
   "author": "",
   "license": "ISC",

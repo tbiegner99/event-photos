@@ -16,3 +16,18 @@ services:
       - '5432:5432'
     volumes:
       - ./db/postgres-data:/var/lib/postgresql/data
+
+  event-photos-supertokens:
+    image: registry.supertokens.io/supertokens/supertokens-postgresql:latest
+    restart: always
+    container_name: event-photos-supertokens
+    # Uses its own "supertokens" database in event-photos-db (created by `event-photos start`).
+    # restart: always covers the window before that database exists.
+    environment:
+      POSTGRESQL_CONNECTION_URI: 'postgresql://event-photos:event-photos@event-photos-db:5432/supertokens'
+    networks:
+      - event-photos-local-dev
+    ports:
+      - '3567:3567'
+    depends_on:
+      - event-photos-db

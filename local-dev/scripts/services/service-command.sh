@@ -1,4 +1,3 @@
-set -x
 CMD=$1
 case $CMD in 
     build)

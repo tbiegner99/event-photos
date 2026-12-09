@@ -25,7 +25,8 @@ Database commands:
   db-migrate, dbm                  Apply liquibase changelogs
   db-update, dbu                   Same as db-migrate
   generate-changeset, gcs DESC     Generate a liquibase changeset from a schema diff
-  pull-device-db, pddb             Pull the device database
+
+  add-admin, aa EMAIL [PASSWORD]   Create a local admin user (system_admin) in SuperTokens
 
 Other:
   alias NAME                       Resolve a service alias to its container name
@@ -82,14 +83,16 @@ command_help() {
         echo "and loads seed data. --disable-seed starts from an empty schema instead." ;;
     db-migrate | migrate-db | dbm | db-update | dbu)
         echo "Usage: $PROG db-migrate"
-        echo "Applies liquibase changelogs from \$EVENT_PHOTOS_HOME/database/event-photos." ;;
+        echo "Applies liquibase changelogs to the local dev DB (event-photos-db) from \$EVENT_PHOTOS_HOME/database/event-photos." ;;
     generate-changeset | dbcs | gcs)
         echo "Usage: $PROG generate-changeset DESCRIPTION"
         echo "Diffs the local DB against the dev DB and writes a dated changelog file."
         echo "Requires liquibase and xmlstarlet." ;;
-    pull-device-db | pddb)
-        echo "Usage: $PROG pull-device-db [ARGS...]"
-        echo "Pulls the device database (delegates to utils/pull-device-db.sh)." ;;
+    add-admin | aa)
+        echo "Usage: $PROG add-admin EMAIL [PASSWORD] [--first NAME] [--last NAME] [--role ROLE]"
+        echo "Creates a user in the local SuperTokens core and grants it a role (default"
+        echo "system_admin). Prompts for the password if omitted. If the user already exists,"
+        echo "only the role is added; the password is unchanged." ;;
     alias)
         echo "Usage: $PROG alias NAME"
         echo "Prints the container name for a service alias (ui, ep, or NAME as-is)." ;;
@@ -148,9 +151,6 @@ for arg in "$@"; do
 done
 
 case $CMD in
-pull-device-db | pddb)
-    run utils/pull-device-db.sh "$@"
-    ;;
 alias)
     [ -n "$1" ] || die "alias requires a NAME argument."
     run alias.sh "$@"
@@ -190,6 +190,9 @@ db-reset | reset-db | dbr)
     ;;
 db-migrate | migrate-db | dbm | db-update | dbu)
     run setup/update-db.sh
+    ;;
+add-admin | aa)
+    run utils/add-admin.sh "$@"
     ;;
 generate-changeset | dbcs | gcs)
     run utils/generate-changeset.sh "$@"

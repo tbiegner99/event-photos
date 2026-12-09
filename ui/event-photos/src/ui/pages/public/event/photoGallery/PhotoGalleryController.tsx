@@ -7,6 +7,7 @@ import { PageInfo } from '../../../../../models/Pagination';
 import { EventData } from '../../../../../models/Event';
 import { PhotoUploader } from '../../../../components/photoUploader/PhotoUploader';
 import { PhotoFilterBar } from './PhotoFilterBar';
+import { UploadNetworkState } from '../../../../../uploads/resumableUpload';
 import { Folder } from '../../../../../models/Folder';
 
 const DEFAULT_PHOTO_POLL_INTERVAL = 20000;
@@ -26,7 +27,9 @@ export const PhotoGalleryController = ({
     onUpload: (
         blob: Blob,
         metadata: any,
-        onProgress?: (loaded: number, total: number) => void
+        onProgress?: (loaded: number, total: number) => void,
+        photoId?: string,
+        onNetworkState?: (state: UploadNetworkState) => void
     ) => Promise<any>;
     onUploadCancelled: () => void;
     event: EventData;
@@ -144,12 +147,12 @@ export const PhotoGalleryController = ({
             {isUploading && (
                 <PhotoUploader
                     eventId={eventId}
-                    onUploadImage={async (blob, metadata, onProgress) => {
-                        await onUpload(blob, metadata, onProgress);
+                    onUploadImage={async (blob, metadata, onProgress, photoId, onNetworkState) => {
+                        await onUpload(blob, metadata, onProgress, photoId, onNetworkState);
                         pollNewPhotos();
                     }}
-                    onUploadVideo={async (blob, metadata, onProgress) => {
-                        await onUpload(blob, metadata, onProgress);
+                    onUploadVideo={async (blob, metadata, onProgress, photoId, onNetworkState) => {
+                        await onUpload(blob, metadata, onProgress, photoId, onNetworkState);
                         pollNewPhotos();
                     }}
                     onClose={() => onUploadCancelled()}

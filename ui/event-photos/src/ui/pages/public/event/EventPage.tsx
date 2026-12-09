@@ -18,6 +18,10 @@ import {
     useTheme
 } from '@mui/material';
 import { getEventTheme, isThemed } from '../../../../themes';
+import { UploadNetworkState } from '../../../../uploads/resumableUpload';
+import { useWakeLock } from '../../../../utils/useWakeLock';
+
+const UPLOAD_CONCURRENCY = 2;
 import { PhotoGalleryController } from './photoGallery/PhotoGalleryController';
 import { urls } from '../../../../utils/constants/urls';
 import { FileUpload as FileUploader } from '../../../components/FileUpload';
@@ -45,7 +49,8 @@ type EventPageProps = {
     onUpload: (
         photo: Photo,
         onProgress?: (loaded: number, total: number) => void,
-        signal?: AbortSignal
+        signal?: AbortSignal,
+        onNetworkState?: (state: UploadNetworkState) => void
     ) => Promise<any>;
 };
 
@@ -74,14 +79,17 @@ function EventPageContent({
     const [uploadQueueLoadedBytes, setUploadQueueLoadedBytes] = React.useState(0);
     const [uploadQueueCounts, setUploadQueueCounts] = React.useState({ completed: 0, total: 0 });
     const [refreshToken, setRefreshToken] = React.useState(0);
+    const [uploadNetworkState, setUploadNetworkState] = React.useState<UploadNetworkState>('ok');
+    useWakeLock(uploadQueueTotalBytes > 0);
     const uploadAbortController = React.useRef<AbortController | null>(null);
 
     const uploadPhoto = async (
         blob: Blob,
         metadata: any,
-        onProgress?: (loaded: number, total: number) => void
+        onProgress?: (loaded: number, total: number) => void,
+        photoId: string = v4(),
+        onNetworkState?: (state: UploadNetworkState) => void
     ) => {
-        const photoId = v4();
         const photo = {
             photoId: photoId,
             eventId: eventId,
@@ -95,7 +103,7 @@ function EventPageContent({
             authorName: authorName,
             photoData: blob
         };
-        await onUpload(photo, onProgress);
+        await onUpload(photo, onProgress, undefined, onNetworkState);
     };
 
     const uploadPhotos = async (photos: Photo[]) => {
@@ -106,11 +114,23 @@ function EventPageContent({
         const controller = new AbortController();
         uploadAbortController.current = controller;
         const loadedByPhotoId = new Map<string, number>();
-        try {
-            for (const photo of photos) {
-                if (controller.signal.aborted) {
-                    break;
-                }
+        const networkByPhotoId = new Map<string, UploadNetworkState>();
+        const publishNetworkState = () => {
+            const states = Array.from(networkByPhotoId.values());
+            setUploadNetworkState(
+                states.includes('offline')
+                    ? 'offline'
+                    : states.includes('retrying')
+                      ? 'retrying'
+                      : 'ok'
+            );
+        };
+        let next = 0;
+        let failure: unknown = null;
+        // a few at a time: on a phone connection more streams just slow each other down
+        const worker = async () => {
+            while (next < photos.length && !controller.signal.aborted && failure === null) {
+                const photo = photos[next++];
                 try {
                     await onUpload(
                         photo,
@@ -120,18 +140,33 @@ function EventPageContent({
                             loadedByPhotoId.forEach((value) => (sum += value));
                             setUploadQueueLoadedBytes(sum);
                         },
-                        controller.signal
+                        controller.signal,
+                        (state) => {
+                            networkByPhotoId.set(photo.photoId, state);
+                            publishNetworkState();
+                        }
                     );
                 } catch (err) {
-                    if (controller.signal.aborted) {
-                        break;
+                    if (!controller.signal.aborted && failure === null) {
+                        failure = err;
                     }
-                    throw err;
+                    return;
+                } finally {
+                    networkByPhotoId.delete(photo.photoId);
+                    publishNetworkState();
                 }
                 setUploadQueueCounts((current) => ({
                     completed: current.completed + 1,
                     total: current.total
                 }));
+            }
+        };
+        try {
+            await Promise.all(
+                Array.from({ length: Math.min(UPLOAD_CONCURRENCY, photos.length) }, worker)
+            );
+            if (failure !== null) {
+                throw failure;
             }
         } finally {
             setRefreshToken((n) => n + 1);
@@ -139,6 +174,7 @@ function EventPageContent({
             setUploadQueueTotalBytes(0);
             setUploadQueueLoadedBytes(0);
             setUploadQueueCounts({ completed: 0, total: 0 });
+            setUploadNetworkState('ok');
         }
     };
 
@@ -322,6 +358,10 @@ function EventPageContent({
                                             (uploadQueueLoadedBytes / uploadQueueTotalBytes) * 100
                                         )}
                                         %)
+                                        {uploadNetworkState === 'offline' &&
+                                            ' – waiting for connection'}
+                                        {uploadNetworkState === 'retrying' && ' – reconnecting'}
+                                        {' – keep this page open'}
                                     </Typography>
                                     <Tooltip title="Cancel Upload">
                                         <IconButton size="small" onClick={cancelUpload}>
@@ -340,8 +380,20 @@ function EventPageContent({
                     <FlexRow grow={1}>
                         <PhotoGalleryController
                             isUploading={isUploading}
-                            onUpload={async (blob, metadata, onProgress) => {
-                                await uploadPhoto(blob, metadata, onProgress);
+                            onUpload={async (
+                                blob,
+                                metadata,
+                                onProgress,
+                                photoId,
+                                onNetworkState
+                            ) => {
+                                await uploadPhoto(
+                                    blob,
+                                    metadata,
+                                    onProgress,
+                                    photoId,
+                                    onNetworkState
+                                );
                                 setIsUploading(false);
                             }}
                             onUploadCancelled={() => setIsUploading(false)}

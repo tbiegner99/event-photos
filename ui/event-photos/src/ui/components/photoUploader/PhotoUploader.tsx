@@ -21,6 +21,9 @@ import dayjs from 'dayjs';
 import { AddTagModal } from '../../pages/public/event/photoGallery/addTagModal/AddTagModal';
 import { meta } from 'eslint-plugin-prettier';
 import { Services } from '../../../dependencies';
+import { v4 } from 'uuid';
+import { UploadNetworkState } from '../../../uploads/resumableUpload';
+import { useWakeLock } from '../../../utils/useWakeLock';
 
 dayjs.extend(duration);
 
@@ -43,6 +46,13 @@ const pickRecorderMimeType = (): string | undefined =>
     RECORDER_MIME_CANDIDATES.find((type) => MediaRecorder.isTypeSupported?.(type));
 
 type ProgressHandler = (loaded: number, total: number) => void;
+type UploadCallback = (
+    blob: Blob,
+    metadata: any,
+    onProgress?: ProgressHandler,
+    photoId?: string,
+    onNetworkState?: (state: UploadNetworkState) => void
+) => Promise<any>;
 
 export const PhotoUploader = ({
     eventId,
@@ -52,8 +62,8 @@ export const PhotoUploader = ({
 }: {
     eventId: string;
     onClose: () => void;
-    onUploadImage: (image: Blob, metadata: any, onProgress?: ProgressHandler) => Promise<any>;
-    onUploadVideo: (video: Blob, metadata: any, onProgress?: ProgressHandler) => Promise<any>;
+    onUploadImage: UploadCallback;
+    onUploadVideo: UploadCallback;
 }) => {
     const [metadata, setMetadata] = React.useState<any>({
         keywords: [],
@@ -63,6 +73,10 @@ export const PhotoUploader = ({
     const [addingPeople, setAddingPeople] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
     const [uploadPercent, setUploadPercent] = React.useState<number | null>(null);
+    const [uploadNetwork, setUploadNetwork] = React.useState<UploadNetworkState>('ok');
+    // one id per capture, reused on retry so a re-sent upload resumes instead of duplicating
+    const captureId = React.useRef(v4());
+    useWakeLock(isUploading);
     const [videoSize, setVideoSize] = React.useState<[number, number]>([0, 0]);
     const [isRecording, setIsRecording] = React.useState(false);
     const [recordError, setRecordError] = React.useState<string | null>(null);
@@ -194,6 +208,10 @@ export const PhotoUploader = ({
         }
     };
     const getCanvasData = () => {
+        // a retry must send the same bytes, so reuse the encoded photo from the first attempt
+        if (imageData.current) {
+            return Promise.resolve(imageData.current);
+        }
         return new Promise<Blob>((resolve) => {
             const startTime = Date.now();
             canvasRef.current!.toBlob(
@@ -332,6 +350,7 @@ export const PhotoUploader = ({
         }
     );
     const reset = () => {
+        captureId.current = v4();
         stopStream();
         video.current = null;
         imageData.current = null;
@@ -431,9 +450,21 @@ export const PhotoUploader = ({
                         try {
                             if (image) {
                                 const blob = await getCanvasData();
-                                await onUploadImage(blob, metadata, trackProgress);
+                                await onUploadImage(
+                                    blob,
+                                    metadata,
+                                    trackProgress,
+                                    captureId.current,
+                                    setUploadNetwork
+                                );
                             } else if (videoUrl) {
-                                await onUploadVideo(video.current!, metadata, trackProgress);
+                                await onUploadVideo(
+                                    video.current!,
+                                    metadata,
+                                    trackProgress,
+                                    captureId.current,
+                                    setUploadNetwork
+                                );
                             }
                             reset();
                         } catch (e) {
@@ -638,6 +669,8 @@ export const PhotoUploader = ({
                             <FlexColumn gap={10} alignItems="center" style={{ width: '70%' }}>
                                 <Typography color="white">
                                     Uploading{uploadPercent !== null ? ` ${uploadPercent}%` : '...'}
+                                    {uploadNetwork === 'offline' && ' – waiting for connection'}
+                                    {uploadNetwork === 'retrying' && ' – reconnecting'}
                                 </Typography>
                                 <LinearProgress
                                     style={{ width: '100%' }}

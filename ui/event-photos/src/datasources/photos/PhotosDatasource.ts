@@ -2,6 +2,17 @@ import { PageInfo, PageResult } from '../../models/Pagination';
 import { Photo, PhotoFilters } from '../../models/Photo';
 import BaseDatasource from '../BaseDatasource';
 import { PhotosMapper } from './PhotosMapper';
+import {
+    UploadNetworkState,
+    UploadSessionExpiredError,
+    uploadToSession
+} from '../../uploads/resumableUpload';
+
+export interface UploadOptions {
+    onProgress?: (loaded: number, total: number) => void;
+    onNetworkState?: (state: UploadNetworkState) => void;
+    signal?: AbortSignal;
+}
 
 export class PhotosDatasource extends BaseDatasource {
     private mapper: PhotosMapper;
@@ -9,6 +20,76 @@ export class PhotosDatasource extends BaseDatasource {
         super();
         this.mapper = new PhotosMapper();
     }
+    /**
+     * Resumable upload straight to storage: register the photo, send the bytes (resuming after any
+     * interruption), then confirm. Every step is safe to repeat for the same photoId.
+     */
+    async uploadPhoto(photo: Photo, options: UploadOptions = {}) {
+        if (!photo.photoData) {
+            throw new Error('Missing photo data');
+        }
+        const { onProgress, onNetworkState, signal } = options;
+        const base = `/v0/public/events/${photo.eventId}/photos`;
+        const startRequest = (restart: boolean) =>
+            this.client.post(
+                this.constructUrl(`${base}/uploads`),
+                {
+                    photoId: photo.photoId,
+                    contentType: photo.contentType,
+                    size: photo.photoData!.size,
+                    name: photo.name,
+                    metadata: photo.metadata,
+                    author: photo.author,
+                    authorName: photo.authorName,
+                    restart
+                },
+                { signal }
+            );
+        const send = async (uploadUrl: string, chunkSize: number) =>
+            uploadToSession({
+                url: uploadUrl,
+                blob: photo.photoData!,
+                chunkSize,
+                onProgress,
+                onNetworkState,
+                signal
+            });
+
+        let { data: session } = await startRequest(false);
+        if (session.status !== 'complete') {
+            try {
+                await send(session.uploadUrl, session.chunkSize);
+            } catch (error) {
+                if (!(error instanceof UploadSessionExpiredError)) {
+                    throw error;
+                }
+                ({ data: session } = await startRequest(true));
+                await send(session.uploadUrl, session.chunkSize);
+            }
+        }
+        onProgress?.(photo.photoData.size, photo.photoData.size);
+        await this.confirmUpload(photo, signal);
+    }
+
+    private async confirmUpload(photo: Photo, signal?: AbortSignal) {
+        const url = this.constructUrl(
+            `/v0/public/events/${photo.eventId}/photos/${photo.photoId}/complete`
+        );
+        for (let attempt = 1; ; attempt++) {
+            try {
+                await this.client.post(url, { folderId: photo.folderId }, { signal });
+                return;
+            } catch (error: any) {
+                // confirming is idempotent, so a dropped response is safe to retry
+                const retryable = !error.response || error.response.status >= 500;
+                if (!retryable || attempt >= 4 || signal?.aborted) {
+                    throw error;
+                }
+                await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+            }
+        }
+    }
+
     async addPhoto(
         photo: Photo,
         onProgress?: (loaded: number, total: number) => void,
@@ -48,11 +129,7 @@ export class PhotosDatasource extends BaseDatasource {
 
     async downloadSelectedPhotosZip(eventId: string, photoIds: string[]): Promise<Blob> {
         const url = this.constructUrl(`/v0/secure/event/${eventId}/photos/zip`);
-        const response = await this.client.post(
-            url,
-            { photoIds },
-            { responseType: 'blob' }
-        );
+        const response = await this.client.post(url, { photoIds }, { responseType: 'blob' });
         return response.data;
     }
 

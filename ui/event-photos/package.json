@@ -16,7 +16,8 @@
     "test-watch": "jest --config jest.config.js --watchAll",
     "test-debug": "node --inspect ./node_modules/jest/bin/jest.js --watchAll",
     "lint-fix": "eslint --fix src tests",
-    "lint": "eslint src tests"
+    "lint": "eslint src tests",
+    "test:uploads": "rm -rf .test-build && tsc src/uploads/*.ts --outDir .test-build --module commonjs --target es2019 --lib es2019,dom --skipLibCheck --esModuleInterop --types node && node --test .test-build/"
   },
   "devDependencies": {
     "@babel/core": "^7.26.8",

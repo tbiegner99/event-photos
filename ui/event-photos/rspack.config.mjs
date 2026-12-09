@@ -6,6 +6,13 @@ import { dirname } from 'path';
 import rspack from '@rspack/core';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+// Dev builds read images from the develop bucket; production builds (Jenkins) from the real one.
+// Set IMAGE_BUCKET_URL in the environment to override either.
+const IMAGE_BUCKET_URLS = {
+    development: 'https://storage.googleapis.com/develop.event-photos.tjbiegner.com',
+    production: 'https://storage.googleapis.com/event-photos.tjbiegner.com'
+};
 export default defineConfig((env) => ({
     devtool: env.MODE === 'development' ? 'inline-source-map' : 'source-map',
     mode: env.MODE || 'production',
@@ -27,7 +34,10 @@ export default defineConfig((env) => ({
         }),
         new rspack.EnvironmentPlugin({
             NODE_ENV: 'development', // use 'development' unless process.env.NODE_ENV is defined
-            IMAGE_BUCKET_URL: 'https://storage.googleapis.com/event-photos.tjbiegner.com',
+            IMAGE_BUCKET_URL:
+                env.MODE === 'development'
+                    ? IMAGE_BUCKET_URLS.development
+                    : IMAGE_BUCKET_URLS.production,
             DEBUG: false
         })
     ],

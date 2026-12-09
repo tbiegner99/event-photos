@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Drawer, IconButton, alpha, useTheme } from '@mui/material';
 import React from 'react';
 import {
@@ -33,6 +34,7 @@ export const FullscreenPhotoViewer = ({
     open: boolean;
 }) => {
     const muiTheme = useTheme();
+    const { t } = useTranslation();
     const [showInfo, setShowInfo] = React.useState(false);
     const [addTag, setAddTag] = React.useState(false);
     const [addPeople, setAddPeople] = React.useState(false);
@@ -192,7 +194,7 @@ export const FullscreenPhotoViewer = ({
                             <>
                                 <IconButton
                                     className={styles.light}
-                                    aria-label="Zoom out"
+                                    aria-label={t('viewer.zoomOut')}
                                     disabled={zoom.scale <= 1}
                                     onClick={() =>
                                         setZoom((z) => clampZoom(z.scale / 1.5, z.x, z.y))
@@ -202,7 +204,7 @@ export const FullscreenPhotoViewer = ({
                                 </IconButton>
                                 <IconButton
                                     className={styles.light}
-                                    aria-label="Zoom in"
+                                    aria-label={t('viewer.zoomIn')}
                                     disabled={zoom.scale >= MAX_SCALE}
                                     onClick={() =>
                                         setZoom((z) => clampZoom(z.scale * 1.5, z.x, z.y))
@@ -242,14 +244,14 @@ export const FullscreenPhotoViewer = ({
                     <IconButton
                         className={`${styles.navArrow} ${styles.navLeft}`}
                         onClick={() => go(-1)}
-                        aria-label="Previous"
+                        aria-label={t('viewer.previous')}
                     >
                         <ChevronLeft />
                     </IconButton>
                     <IconButton
                         className={`${styles.navArrow} ${styles.navRight}`}
                         onClick={() => go(1)}
-                        aria-label="Next"
+                        aria-label={t('viewer.next')}
                     >
                         <ChevronRight />
                     </IconButton>

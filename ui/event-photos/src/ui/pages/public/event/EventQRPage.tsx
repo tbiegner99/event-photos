@@ -5,7 +5,7 @@ import { useParams } from 'react-router-dom';
 import { EventData } from '../../../../models/Event';
 import { FlexColumn } from '../../../components/containers/Flex';
 import { H3, H6 } from '../../../components/typography/Typography';
-import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { Button, ThemeProvider, useTheme } from '@mui/material';
 import { getEventTheme } from '../../../../themes';
 
@@ -19,6 +19,7 @@ export function EventQRPage(props: { event: EventData; qrSize: number }) {
 
 function EventQRContent({ event, qrSize }: { event: EventData; qrSize: number }) {
     const muiTheme = useTheme();
+    const { t, i18n } = useTranslation();
     const url = useMemo(() => new URL(urls.event(event.eventId!), window.origin), [event]);
     const copyImage = async () => {
         let canvas = document.getElementById('canvas') as HTMLCanvasElement;
@@ -70,7 +71,12 @@ function EventQRContent({ event, qrSize }: { event: EventData; qrSize: number })
             <FlexColumn alignItems="center" fullWidth gap={30} style={{ padding: 60 }}>
                 <H3>{event.name}</H3>
                 <FlexColumn gap={5} alignItems="center">
-                    <H6>{dayjs(event.eventDate).format('dddd MMMM DD, YYYY hh:mm a')}</H6>
+                    <H6>
+                        {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+                            dateStyle: 'full',
+                            timeStyle: 'short'
+                        }).format(new Date(event.eventDate))}
+                    </H6>
                     <H6>{event.location}</H6>
                 </FlexColumn>
                 <div
@@ -85,7 +91,7 @@ function EventQRContent({ event, qrSize }: { event: EventData; qrSize: number })
                     <QRCode value={url.toString()} size={qrSize} />
                 </div>
                 <Button variant="text" onClick={() => copyImage()}>
-                    <H6>Copy Image</H6>
+                    <H6>{t('qr.copyImage')}</H6>
                 </Button>
             </FlexColumn>
         </div>

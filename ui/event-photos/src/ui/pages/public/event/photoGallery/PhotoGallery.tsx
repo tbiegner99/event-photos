@@ -9,6 +9,7 @@ import { FullscreenPhotoViewer } from './FullscreenPhotoViewer';
 import { H3, H5 } from '../../../../components/typography/Typography';
 import { PhotoFilterBar } from './PhotoFilterBar';
 import { Typography } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { Folder } from '../../../../../models/Folder';
 
 export const PhotoGallery = ({
@@ -50,6 +51,7 @@ export const PhotoGallery = ({
 }) => {
     const [selected, setSelected] = React.useState<Photo | null>(null);
     const { isMobile } = useViewport();
+    const { t } = useTranslation();
     const [ref, inView] = useInView();
     const [viewerOpen, setViewerOpen] = React.useState(false);
 
@@ -75,7 +77,7 @@ export const PhotoGallery = ({
                     >
                         {isMobile && totalPhotos !== null && (
                             <Typography variant="subtitle2" color="text.secondary">
-                                {totalPhotos} {totalPhotos === 1 ? 'photo' : 'photos'}
+                                {t('gallery.photoCount', { count: totalPhotos })}
                             </Typography>
                         )}
                         {showFilters && (
@@ -107,7 +109,13 @@ export const PhotoGallery = ({
                         ))}
                     </FlexRow>
                     <FlexRow justifyContent="center">
-                        {hasMorePhotos ? <H5 ref={ref}>Load More</H5> : <H5>All Photos Loaded</H5>}
+                        {hasMorePhotos ? (
+                            <H5 ref={ref} sx={{ fontSize: '1rem' }}>
+                                {t('gallery.loadMore')}
+                            </H5>
+                        ) : (
+                            <H5 sx={{ fontSize: '1rem' }}>{t('gallery.allLoaded')}</H5>
+                        )}
                     </FlexRow>
                     <div />
                 </FlexColumn>

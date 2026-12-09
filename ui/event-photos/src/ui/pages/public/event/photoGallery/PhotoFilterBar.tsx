@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { Autocomplete, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, TextField, Button } from '@mui/material';
 import { FilterList } from '@mui/icons-material';
@@ -29,6 +30,7 @@ export const PhotoFilterBar = ({
     onFolderChange: (value: Folder | null) => void;
 }) => {
     const { isMobile } = useViewport();
+    const { t } = useTranslation();
     const [modalOpen, setModalOpen] = React.useState(false);
     const hasActiveFilter = Boolean(tag || author || folder);
 
@@ -40,7 +42,7 @@ export const PhotoFilterBar = ({
                 options={tagOptions}
                 value={tag}
                 onChange={(_evt, value) => onTagChange(value)}
-                renderInput={(params) => <TextField {...params} label="Filter by Tag" />}
+                renderInput={(params) => <TextField {...params} label={t('filters.byTag')} />}
             />
             <Autocomplete
                 size="small"
@@ -48,7 +50,7 @@ export const PhotoFilterBar = ({
                 options={authorOptions}
                 value={author}
                 onChange={(_evt, value) => onAuthorChange(value)}
-                renderInput={(params) => <TextField {...params} label="Filter by Author" />}
+                renderInput={(params) => <TextField {...params} label={t('filters.byAuthor')} />}
             />
             {foldersEnabled && (
                 <Autocomplete
@@ -58,7 +60,7 @@ export const PhotoFilterBar = ({
                     getOptionLabel={(option) => option.name}
                     value={folder}
                     onChange={(_evt, value) => onFolderChange(value)}
-                    renderInput={(params) => <TextField {...params} label="Filter by Folder" />}
+                    renderInput={(params) => <TextField {...params} label={t('filters.byFolder')} />}
                 />
             )}
         </>
@@ -71,7 +73,7 @@ export const PhotoFilterBar = ({
                     <FilterList />
                 </IconButton>
                 <Dialog open={modalOpen} onClose={() => setModalOpen(false)} fullWidth maxWidth="xs">
-                    <DialogTitle>Filter Photos</DialogTitle>
+                    <DialogTitle>{t('filters.title')}</DialogTitle>
                     <DialogContent>
                         <FlexColumn gap={15} style={{ paddingTop: 5 }}>
                             {filterFields}
@@ -79,7 +81,7 @@ export const PhotoFilterBar = ({
                     </DialogContent>
                     <DialogActions>
                         <Button variant="contained" onClick={() => setModalOpen(false)}>
-                            Done
+                            {t('filters.done')}
                         </Button>
                     </DialogActions>
                 </Dialog>

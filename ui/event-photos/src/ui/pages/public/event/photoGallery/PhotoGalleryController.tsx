@@ -23,7 +23,11 @@ export const PhotoGalleryController = ({
 }: {
     eventId: string;
     isUploading: boolean;
-    onUpload: (blob: Blob, metadata: any) => Promise<any>;
+    onUpload: (
+        blob: Blob,
+        metadata: any,
+        onProgress?: (loaded: number, total: number) => void
+    ) => Promise<any>;
     onUploadCancelled: () => void;
     event: EventData;
     onTotalChanged?: (total: number) => void;
@@ -140,12 +144,12 @@ export const PhotoGalleryController = ({
             {isUploading && (
                 <PhotoUploader
                     eventId={eventId}
-                    onUploadImage={async (blob, metadata) => {
-                        await onUpload(blob, metadata);
+                    onUploadImage={async (blob, metadata, onProgress) => {
+                        await onUpload(blob, metadata, onProgress);
                         pollNewPhotos();
                     }}
-                    onUploadVideo={async (blob, metadata) => {
-                        await onUpload(blob, metadata);
+                    onUploadVideo={async (blob, metadata, onProgress) => {
+                        await onUpload(blob, metadata, onProgress);
                         pollNewPhotos();
                     }}
                     onClose={() => onUploadCancelled()}

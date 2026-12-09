@@ -1,6 +1,13 @@
 import { Drawer, IconButton, useTheme } from '@mui/material';
 import React from 'react';
-import { ChevronLeft, ChevronRight, Close, InfoOutlined } from '@mui/icons-material';
+import {
+    ChevronLeft,
+    ChevronRight,
+    Close,
+    InfoOutlined,
+    ZoomIn,
+    ZoomOut
+} from '@mui/icons-material';
 import { useGesture } from '@use-gesture/react';
 import styles from './fullscreenPhotoViewer.css';
 import { Photo } from '../../../../../models/Photo';
@@ -164,6 +171,30 @@ export const FullscreenPhotoViewer = ({
                         {selectedIndex + 1} / {photos.length}
                     </span>
                     <div className={styles.topActions}>
+                        {!selected.contentType.startsWith('video') && (
+                            <>
+                                <IconButton
+                                    className={styles.light}
+                                    aria-label="Zoom out"
+                                    disabled={zoom.scale <= 1}
+                                    onClick={() =>
+                                        setZoom((z) => clampZoom(z.scale / 1.5, z.x, z.y))
+                                    }
+                                >
+                                    <ZoomOut />
+                                </IconButton>
+                                <IconButton
+                                    className={styles.light}
+                                    aria-label="Zoom in"
+                                    disabled={zoom.scale >= MAX_SCALE}
+                                    onClick={() =>
+                                        setZoom((z) => clampZoom(z.scale * 1.5, z.x, z.y))
+                                    }
+                                >
+                                    <ZoomIn />
+                                </IconButton>
+                            </>
+                        )}
                         <IconButton className={styles.light} onClick={() => setShowInfo((v) => !v)}>
                             <InfoOutlined />
                         </IconButton>

@@ -76,7 +76,11 @@ function EventPageContent({
     const [refreshToken, setRefreshToken] = React.useState(0);
     const uploadAbortController = React.useRef<AbortController | null>(null);
 
-    const uploadPhoto = async (blob: Blob, metadata: any) => {
+    const uploadPhoto = async (
+        blob: Blob,
+        metadata: any,
+        onProgress?: (loaded: number, total: number) => void
+    ) => {
         const photoId = v4();
         const photo = {
             photoId: photoId,
@@ -91,7 +95,7 @@ function EventPageContent({
             authorName: authorName,
             photoData: blob
         };
-        await onUpload(photo);
+        await onUpload(photo, onProgress);
     };
 
     const uploadPhotos = async (photos: Photo[]) => {
@@ -336,8 +340,8 @@ function EventPageContent({
                     <FlexRow grow={1}>
                         <PhotoGalleryController
                             isUploading={isUploading}
-                            onUpload={async (blob, metadata) => {
-                                await uploadPhoto(blob, metadata);
+                            onUpload={async (blob, metadata, onProgress) => {
+                                await uploadPhoto(blob, metadata, onProgress);
                                 setIsUploading(false);
                             }}
                             onUploadCancelled={() => setIsUploading(false)}

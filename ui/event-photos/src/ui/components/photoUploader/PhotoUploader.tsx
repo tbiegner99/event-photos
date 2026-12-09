@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import styles from './photoUploader.css';
-import { Badge, Box, Button, CircularProgress, Drawer, Fab, Link, Typography } from '@mui/material';
+import { Badge, Box, Button, Drawer, Fab, LinearProgress, Link, Typography } from '@mui/material';
 import { FlexColumn, FlexRow } from '../containers/Flex';
 import {
     Check,
@@ -24,6 +24,12 @@ import { Services } from '../../../dependencies';
 
 dayjs.extend(duration);
 
+// In-app capture favors upload size; the phone's own camera app is there for full quality.
+const PHOTO_JPEG_QUALITY = 0.92;
+const VIDEO_BITS_PER_SECOND = 8_000_000;
+
+type ProgressHandler = (loaded: number, total: number) => void;
+
 export const PhotoUploader = ({
     eventId,
     onUploadImage,
@@ -32,8 +38,8 @@ export const PhotoUploader = ({
 }: {
     eventId: string;
     onClose: () => void;
-    onUploadImage: (image: Blob, metadata: any) => Promise<any>;
-    onUploadVideo: (video: Blob, metadata: any) => Promise<any>;
+    onUploadImage: (image: Blob, metadata: any, onProgress?: ProgressHandler) => Promise<any>;
+    onUploadVideo: (video: Blob, metadata: any, onProgress?: ProgressHandler) => Promise<any>;
 }) => {
     const [metadata, setMetadata] = React.useState<any>({
         keywords: [],
@@ -42,6 +48,7 @@ export const PhotoUploader = ({
     const [addingTag, setAddingTag] = React.useState(false);
     const [addingPeople, setAddingPeople] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
+    const [uploadPercent, setUploadPercent] = React.useState<number | null>(null);
     const [videoSize, setVideoSize] = React.useState<[number, number]>([0, 0]);
     const [isRecording, setIsRecording] = React.useState(false);
     const [stream, setStream] = React.useState<MediaStream | null>(null);
@@ -93,7 +100,7 @@ export const PhotoUploader = ({
         }
     }, [eventId]);
     const startRecording = () => {
-        var options = { mimeType: 'video/webm;codecs=vp9', bitsPerSecond: 16000000 };
+        var options = { mimeType: 'video/webm;codecs=vp9', bitsPerSecond: VIDEO_BITS_PER_SECOND };
         const recorder = new MediaRecorder(stream!, options);
         recorder.ondataavailable = onDataReceived;
         mediaRecorder.current = recorder;
@@ -137,12 +144,16 @@ export const PhotoUploader = ({
     const getCanvasData = () => {
         return new Promise<Blob>((resolve) => {
             const startTime = Date.now();
-            canvasRef.current!.toBlob((blob) => {
-                imageData.current = blob;
-                console.log('Blob time', Date.now() - startTime);
-                setImage(URL.createObjectURL(blob!));
-                resolve(blob!);
-            });
+            canvasRef.current!.toBlob(
+                (blob) => {
+                    imageData.current = blob;
+                    console.log('Blob time', Date.now() - startTime);
+                    setImage(URL.createObjectURL(blob!));
+                    resolve(blob!);
+                },
+                'image/jpeg',
+                PHOTO_JPEG_QUALITY
+            );
         });
     };
     const stopStream = () => {
@@ -315,6 +326,12 @@ export const PhotoUploader = ({
         }
     };
 
+    const trackProgress: ProgressHandler = (loaded, total) => {
+        if (total > 0) {
+            setUploadPercent(Math.min(100, Math.round((loaded / total) * 100)));
+        }
+    };
+
     const renderToolBar = () => {
         return image == null && videoUrl == null ? (
             <>
@@ -362,9 +379,9 @@ export const PhotoUploader = ({
                         try {
                             if (image) {
                                 const blob = await getCanvasData();
-                                await onUploadImage(blob, metadata);
+                                await onUploadImage(blob, metadata, trackProgress);
                             } else if (videoUrl) {
-                                await onUploadVideo(video.current!, metadata);
+                                await onUploadVideo(video.current!, metadata, trackProgress);
                             }
                             reset();
                         } catch (e) {
@@ -535,7 +552,22 @@ export const PhotoUploader = ({
                         justifyContent={'space-evenly'}
                         alignItems="flex-start"
                     >
-                        {isUploading ? <CircularProgress /> : renderToolBar()}
+                        {isUploading ? (
+                            <FlexColumn gap={10} alignItems="center" style={{ width: '70%' }}>
+                                <Typography color="white">
+                                    Uploading{uploadPercent !== null ? ` ${uploadPercent}%` : '...'}
+                                </Typography>
+                                <LinearProgress
+                                    style={{ width: '100%' }}
+                                    variant={
+                                        uploadPercent === null ? 'indeterminate' : 'determinate'
+                                    }
+                                    value={uploadPercent ?? 0}
+                                />
+                            </FlexColumn>
+                        ) : (
+                            renderToolBar()
+                        )}
                     </FlexRow>
                 </FlexColumn>
             </Drawer>

@@ -24,6 +24,11 @@ import { Services } from '../../../dependencies';
 import { v4 } from 'uuid';
 import { UploadNetworkState } from '../../../uploads/resumableUpload';
 import { useWakeLock } from '../../../utils/useWakeLock';
+import {
+    appendRecordingChunk,
+    discardRecording,
+    startRecordingStore
+} from '../../../uploads/uploadStore';
 
 dayjs.extend(duration);
 
@@ -76,6 +81,7 @@ export const PhotoUploader = ({
     const [uploadNetwork, setUploadNetwork] = React.useState<UploadNetworkState>('ok');
     // one id per capture, reused on retry so a re-sent upload resumes instead of duplicating
     const captureId = React.useRef(v4());
+    const chunkSeq = React.useRef(0);
     useWakeLock(isUploading);
     const [videoSize, setVideoSize] = React.useState<[number, number]>([0, 0]);
     const [isRecording, setIsRecording] = React.useState(false);
@@ -165,6 +171,15 @@ export const PhotoUploader = ({
         };
         mediaRecorder.current = recorder;
         recordedData.current = [];
+        // also write the recording to the browser's storage as it goes, so a killed tab can
+        // still recover it (the id doubles as the photo id used for the upload)
+        chunkSeq.current = 0;
+        startRecordingStore({
+            id: captureId.current,
+            eventId,
+            mimeType: recorder.mimeType || 'video/webm',
+            startedAt: Date.now()
+        });
         startRecordingTime.current = Date.now();
         setRecordingTime(0);
         recorder.start(RECORDER_TIMESLICE_MS);
@@ -189,6 +204,7 @@ export const PhotoUploader = ({
     };
     const onDataReceived = (event: BlobEvent) => {
         recordedData.current?.push(event.data);
+        appendRecordingChunk(captureId.current, chunkSeq.current++, event.data);
     };
     const takePicture = () => {
         let canvas = canvasRef.current!;
@@ -350,6 +366,7 @@ export const PhotoUploader = ({
         }
     );
     const reset = () => {
+        discardRecording(captureId.current); // a thrown-away capture needs no recovery
         captureId.current = v4();
         stopStream();
         video.current = null;

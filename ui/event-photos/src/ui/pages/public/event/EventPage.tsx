@@ -20,6 +20,17 @@ import {
 import { getEventTheme, isThemed } from '../../../../themes';
 import { UploadNetworkState } from '../../../../uploads/resumableUpload';
 import { useWakeLock } from '../../../../utils/useWakeLock';
+import {
+    StoredUpload,
+    clearEventUploads,
+    getUploadBlob,
+    listUploads,
+    putUpload,
+    recoverRecordings,
+    removeUpload
+} from '../../../../uploads/uploadStore';
+import { withUploadLock } from '../../../../uploads/uploadLock';
+import { UnfinishedUploadsBanner } from './UnfinishedUploadsBanner';
 
 const UPLOAD_CONCURRENCY = 2;
 import { PhotoGalleryController } from './photoGallery/PhotoGalleryController';
@@ -54,19 +65,7 @@ type EventPageProps = {
     ) => Promise<any>;
 };
 
-function EventPageContent({
-    eventId,
-    event,
-    onUpload
-}: {
-    eventId: string;
-    event: LoadedItem<EventData>;
-    onUpload: (
-        photo: Photo,
-        onProgress?: (loaded: number, total: number) => void,
-        signal?: AbortSignal
-    ) => Promise<any>;
-}) {
+function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
     const onNavigate = useNavigate();
     const muiTheme = useTheme();
     const themed = isThemed(event.item?.config?.theme);
@@ -81,6 +80,49 @@ function EventPageContent({
     const [refreshToken, setRefreshToken] = React.useState(0);
     const [uploadNetworkState, setUploadNetworkState] = React.useState<UploadNetworkState>('ok');
     useWakeLock(uploadQueueTotalBytes > 0);
+    const [unfinished, setUnfinished] = React.useState<StoredUpload[]>([]);
+    const [resumeMessage, setResumeMessage] = React.useState<string | null>(null);
+    const resumeInputRef = React.useRef<HTMLInputElement>(null);
+
+    const refreshUnfinished = React.useCallback(async () => {
+        setUnfinished(await listUploads(eventId));
+    }, [eventId]);
+    React.useEffect(() => {
+        (async () => {
+            await recoverRecordings(eventId);
+            await refreshUnfinished();
+        })();
+    }, [eventId]);
+
+    const toEntry = (photo: Photo, source: StoredUpload['source']): StoredUpload => ({
+        photoId: photo.photoId,
+        eventId: photo.eventId,
+        name: photo.name,
+        contentType: photo.contentType,
+        size: photo.size,
+        lastModified: (photo.photoData as File | undefined)?.lastModified,
+        metadata: photo.metadata,
+        author: photo.author,
+        authorName: photo.authorName,
+        folderId: photo.folderId,
+        source,
+        createdAt: Date.now()
+    });
+    const toPhoto = (entry: StoredUpload, data: Blob): Photo =>
+        ({
+            photoId: entry.photoId,
+            eventId: entry.eventId,
+            contentType: entry.contentType,
+            size: data.size,
+            name: entry.name,
+            role: 'event',
+            metadata: entry.metadata,
+            folderId: entry.folderId,
+            created: dayjs().toISOString(),
+            author: entry.author ?? author ?? undefined,
+            authorName: entry.authorName ?? authorName,
+            photoData: data
+        }) as Photo;
     const uploadAbortController = React.useRef<AbortController | null>(null);
 
     const uploadPhoto = async (
@@ -103,10 +145,16 @@ function EventPageContent({
             authorName: authorName,
             photoData: blob
         };
+        // keep the capture so it can be resumed if the tab dies mid-upload
+        await putUpload(toEntry(photo, 'camera'), blob);
         await onUpload(photo, onProgress, undefined, onNetworkState);
+        await removeUpload(photoId);
     };
 
-    const uploadPhotos = async (photos: Photo[]) => {
+    const uploadPhotos = async (photos: Photo[], options: { persist?: boolean } = {}) => {
+        if (options.persist !== false) {
+            await Promise.all(photos.map((photo) => putUpload(toEntry(photo, 'picker'))));
+        }
         const totalBytes = photos.reduce((sum, photo) => sum + (photo.size || 0), 0);
         setUploadQueueTotalBytes(totalBytes);
         setUploadQueueLoadedBytes(0);
@@ -132,20 +180,23 @@ function EventPageContent({
             while (next < photos.length && !controller.signal.aborted && failure === null) {
                 const photo = photos[next++];
                 try {
-                    await onUpload(
-                        photo,
-                        (loaded) => {
-                            loadedByPhotoId.set(photo.photoId, loaded);
-                            let sum = 0;
-                            loadedByPhotoId.forEach((value) => (sum += value));
-                            setUploadQueueLoadedBytes(sum);
-                        },
-                        controller.signal,
-                        (state) => {
-                            networkByPhotoId.set(photo.photoId, state);
-                            publishNetworkState();
-                        }
-                    );
+                    await withUploadLock(photo.photoId, async () => {
+                        await onUpload(
+                            photo,
+                            (loaded) => {
+                                loadedByPhotoId.set(photo.photoId, loaded);
+                                let sum = 0;
+                                loadedByPhotoId.forEach((value) => (sum += value));
+                                setUploadQueueLoadedBytes(sum);
+                            },
+                            controller.signal,
+                            (state) => {
+                                networkByPhotoId.set(photo.photoId, state);
+                                publishNetworkState();
+                            }
+                        );
+                        await removeUpload(photo.photoId);
+                    });
                 } catch (err) {
                     if (!controller.signal.aborted && failure === null) {
                         failure = err;
@@ -175,7 +226,69 @@ function EventPageContent({
             setUploadQueueLoadedBytes(0);
             setUploadQueueCounts({ completed: 0, total: 0 });
             setUploadNetworkState('ok');
+            refreshUnfinished();
         }
+    };
+
+    const runResume = (photos: Photo[]) => {
+        uploadPhotos(photos, { persist: false }).catch((err) => {
+            console.error('Resuming uploads failed', err);
+            setResumeMessage('Some uploads could not be resumed. Try again.');
+        });
+    };
+
+    const resumeUnfinished = async () => {
+        setResumeMessage(null);
+        if (unfinished.some((entry) => entry.source === 'picker')) {
+            // must run inside the click so the browser allows the file picker
+            resumeInputRef.current?.click();
+        }
+        const photos: Photo[] = [];
+        for (const entry of unfinished.filter((e) => e.source === 'camera')) {
+            const data = await getUploadBlob(entry);
+            if (data) {
+                photos.push(toPhoto(entry, data));
+            } else {
+                await removeUpload(entry.photoId); // the saved capture is gone; nothing to resume
+            }
+        }
+        if (photos.length > 0) {
+            runResume(photos);
+        } else {
+            refreshUnfinished();
+        }
+    };
+
+    const onResumeFilesChosen = (files: FileList | null) => {
+        const chosen = Array.from(files || []);
+        const keyOf = (name: string, size: number, lastModified?: number) =>
+            `${name}|${size}|${lastModified ?? ''}`;
+        const entries = new Map(
+            unfinished
+                .filter((entry) => entry.source === 'picker')
+                .map((entry) => [keyOf(entry.name, entry.size, entry.lastModified), entry])
+        );
+        const photos: Photo[] = [];
+        chosen.forEach((file) => {
+            const entry = entries.get(keyOf(file.name, file.size, file.lastModified));
+            if (entry) {
+                photos.push(toPhoto(entry, file));
+            }
+        });
+        if (photos.length < chosen.length) {
+            setResumeMessage(
+                `${chosen.length - photos.length} chosen file(s) did not match an unfinished upload.`
+            );
+        }
+        if (photos.length > 0) {
+            runResume(photos);
+        }
+    };
+
+    const discardUnfinished = async () => {
+        await clearEventUploads(eventId);
+        setResumeMessage(null);
+        await refreshUnfinished();
     };
 
     const cancelUpload = () => {
@@ -348,6 +461,25 @@ function EventPageContent({
                                 </Button>
                             )}
                         </FlexRow>
+                        {uploadQueueTotalBytes === 0 && (
+                            <UnfinishedUploadsBanner
+                                uploads={unfinished}
+                                message={resumeMessage}
+                                onResume={resumeUnfinished}
+                                onDiscard={discardUnfinished}
+                            />
+                        )}
+                        <input
+                            ref={resumeInputRef}
+                            type="file"
+                            multiple
+                            accept="image/*,video/*"
+                            style={{ display: 'none' }}
+                            onChange={(evt) => {
+                                onResumeFilesChosen(evt.target.files);
+                                evt.target.value = '';
+                            }}
+                        />
                         {uploadQueueTotalBytes > 0 && (
                             <FlexColumn gap={5} fullWidth>
                                 <FlexRow gap={10} alignItems="center">

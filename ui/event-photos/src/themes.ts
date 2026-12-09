@@ -30,6 +30,11 @@ import '@fontsource/oswald/latin-600.css';
 import '@fontsource/baloo-2/latin-500.css';
 import '@fontsource/baloo-2/latin-700.css';
 import '@fontsource/creepster/latin-400.css';
+import '@fontsource/lora/latin-500.css';
+import '@fontsource/lora/latin-700.css';
+import '@fontsource/dm-serif-display/latin-400.css';
+import '@fontsource/pacifico/latin-400.css';
+import '@fontsource/poiret-one/latin-400.css';
 
 /** Used for any event that has no theme chosen (or one that no longer exists). */
 export const DEFAULT_THEME_ID = 'default';
@@ -230,6 +235,74 @@ const SPECS: ThemeSpec[] = [
             secondary: { main: '#8e5bd9' },
             background: { default: '#14101c', paper: '#201a2c' },
             text: { primary: '#f3ece4', secondary: '#b3a8c2' }
+        }
+    },
+    {
+        id: 'dusty-blue',
+        label: 'Dusty Blue',
+        group: 'Weddings',
+        swatches: ['#f4f7fa', '#6d8aa8', '#c9b79c'],
+        headingFont: serif('Lora'),
+        headingWeight: 600,
+        bodyFont: sans('Lato'),
+        radius: 6,
+        palette: {
+            mode: 'light',
+            primary: { main: '#5f7e9e' },
+            secondary: { main: '#b39f80' },
+            background: { default: '#f4f7fa', paper: '#ffffff' },
+            text: { primary: '#25303b', secondary: '#667585' }
+        }
+    },
+    {
+        id: 'burgundy-gold',
+        label: 'Burgundy & Gold',
+        group: 'Weddings',
+        swatches: ['#fbf5f3', '#7b1e3a', '#c4a35a'],
+        headingFont: serif('DM Serif Display'),
+        headingWeight: 400,
+        bodyFont: sans('Jost'),
+        radius: 4,
+        palette: {
+            mode: 'light',
+            primary: { main: '#7b1e3a' },
+            secondary: { main: '#a8863d' },
+            background: { default: '#fbf5f3', paper: '#ffffff' },
+            text: { primary: '#2e1a20', secondary: '#7a6168' }
+        }
+    },
+    {
+        id: 'valentines',
+        label: "Valentine's",
+        group: 'Holidays & Parties',
+        swatches: ['#fff5f7', '#d6264f', '#8c1c3a'],
+        headingFont: sans('Pacifico'),
+        headingWeight: 400,
+        bodyFont: sans('Nunito'),
+        radius: 14,
+        palette: {
+            mode: 'light',
+            primary: { main: '#d6264f' },
+            secondary: { main: '#8c1c3a' },
+            background: { default: '#fff5f7', paper: '#ffffff' },
+            text: { primary: '#3a1822', secondary: '#8a6470' }
+        }
+    },
+    {
+        id: 'new-years-eve',
+        label: "New Year's Eve",
+        group: 'Holidays & Parties',
+        swatches: ['#0e1222', '#e2c26b', '#c9ced8'],
+        headingFont: sans('Poiret One'),
+        headingWeight: 400,
+        bodyFont: sans('Montserrat'),
+        radius: 8,
+        palette: {
+            mode: 'dark',
+            primary: { main: '#e2c26b' },
+            secondary: { main: '#c9ced8' },
+            background: { default: '#0e1222', paper: '#181d33' },
+            text: { primary: '#f4f1e8', secondary: '#a9aec0' }
         }
     }
 ];

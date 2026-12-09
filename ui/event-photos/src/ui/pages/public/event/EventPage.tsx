@@ -18,6 +18,7 @@ import {
     useTheme
 } from '@mui/material';
 import { getEventTheme } from '../../../../themes';
+import { useTranslation } from 'react-i18next';
 import { useCanChangeEvent } from '../../../../utils/useCanChangeEvent';
 import { UploadNetworkState } from '../../../../uploads/resumableUpload';
 import { useWakeLock } from '../../../../utils/useWakeLock';
@@ -68,6 +69,7 @@ type EventPageProps = {
 
 function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
     const onNavigate = useNavigate();
+    const { t } = useTranslation();
     const muiTheme = useTheme();
     const { isMobile } = useViewport();
     const { authorName, author, promptForAuthor, clearAuthor } = useAuthor();
@@ -234,7 +236,7 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
     const runResume = (photos: Photo[]) => {
         uploadPhotos(photos, { persist: false }).catch((err) => {
             console.error('Resuming uploads failed', err);
-            setResumeMessage('Some uploads could not be resumed. Try again.');
+            setResumeMessage(t('upload.resumeFailed'));
         });
     };
 
@@ -277,9 +279,7 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
             }
         });
         if (photos.length < chosen.length) {
-            setResumeMessage(
-                `${chosen.length - photos.length} chosen file(s) did not match an unfinished upload.`
-            );
+            setResumeMessage(t('upload.noMatch', { count: chosen.length - photos.length }));
         }
         if (photos.length > 0) {
             runResume(photos);
@@ -393,14 +393,31 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
             >
                 <FlexColumn gap={20} style={{ maxWidth: 1440, margin: '0 auto' }}>
                     <FlexColumn gap={10}>
-                        <H4>
+                        <H4
+                            title={
+                                event.item?.name
+                                    ? t('gallery.titleFor', { name: event.item.name })
+                                    : undefined
+                            }
+                            sx={
+                                isMobile
+                                    ? {
+                                          fontSize: '1.4rem',
+                                          marginBottom: '12px',
+                                          whiteSpace: 'nowrap',
+                                          overflow: 'hidden',
+                                          textOverflow: 'ellipsis'
+                                      }
+                                    : undefined
+                            }
+                        >
                             {event.item?.name
-                                ? `Photo Gallery for ${event.item.name}`
-                                : 'Photo Gallery'}
+                                ? t('gallery.titleFor', { name: event.item.name })
+                                : t('gallery.title')}
                         </H4>
                         {!isMobile && totalPhotos !== null && (
                             <Typography variant="subtitle2" color="text.secondary">
-                                {totalPhotos} {totalPhotos === 1 ? 'photo' : 'photos'}
+                                {t('gallery.photoCount', { count: totalPhotos })}
                             </Typography>
                         )}
                         {canChange && (
@@ -409,7 +426,7 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
                                     multiple={true}
                                     accept="image/*,video/*"
                                     icon={<UploadFile />}
-                                    title={isMobile ? '' : 'Upload'}
+                                    title={isMobile ? '' : t('actions.upload')}
                                     onBeforePrompt={async () => {
                                         if (!authorName) {
                                             await promptForAuthor();
@@ -423,7 +440,7 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
                                     directory={true}
                                     accept="image/*,video/*"
                                     icon={<CreateNewFolder />}
-                                    title={isMobile ? '' : 'Upload Folder'}
+                                    title={isMobile ? '' : t('actions.uploadFolder')}
                                     onBeforePrompt={async () => {
                                         if (!authorName) {
                                             await promptForAuthor();
@@ -445,7 +462,7 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
                                 >
                                     <FlexRow gap={10}>
                                         <AddAPhoto />
-                                        {!isMobile && <span>Take</span>}
+                                        {!isMobile && <span>{t('actions.take')}</span>}
                                     </FlexRow>
                                 </Button>
                                 {process.env.DEBUG && (
@@ -482,18 +499,20 @@ function EventPageContent({ eventId, event, onUpload }: EventPageProps) {
                             <FlexColumn gap={5} fullWidth>
                                 <FlexRow gap={10} alignItems="center">
                                     <Typography variant="caption" color="text.secondary">
-                                        Uploading {uploadQueueCounts.completed} of{' '}
-                                        {uploadQueueCounts.total} (
-                                        {Math.round(
-                                            (uploadQueueLoadedBytes / uploadQueueTotalBytes) * 100
-                                        )}
-                                        %)
-                                        {uploadNetworkState === 'offline' &&
-                                            ' – waiting for connection'}
-                                        {uploadNetworkState === 'retrying' && ' – reconnecting'}
-                                        {' – keep this page open'}
+                                        {t('upload.progress', {
+                                            done: uploadQueueCounts.completed,
+                                            total: uploadQueueCounts.total,
+                                            percent: Math.round(
+                                                (uploadQueueLoadedBytes / uploadQueueTotalBytes) *
+                                                    100
+                                            )
+                                        })}
+                                        {uploadNetworkState === 'offline' && t('upload.waiting')}
+                                        {uploadNetworkState === 'retrying' &&
+                                            t('upload.reconnecting')}
+                                        {t('upload.keepOpen')}
                                     </Typography>
-                                    <Tooltip title="Cancel Upload">
+                                    <Tooltip title={t('actions.cancelUpload')}>
                                         <IconButton size="small" onClick={cancelUpload}>
                                             <Cancel fontSize="small" />
                                         </IconButton>

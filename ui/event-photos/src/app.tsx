@@ -1,4 +1,5 @@
 import React from 'react';
+import './i18n';
 import { createRoot } from 'react-dom/client';
 import App from './ui/pages/App';
 import { ViewportContextProvider } from './ui/context/ViewportContext';

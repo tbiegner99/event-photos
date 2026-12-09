@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Button } from '@mui/material';
 import { StoredUpload } from '../../../../uploads/uploadStore';
 
@@ -13,6 +14,7 @@ export const UnfinishedUploadsBanner = ({
     onResume: () => void;
     onDiscard: () => void;
 }) => {
+    const { t } = useTranslation();
     if (uploads.length === 0) {
         return null;
     }
@@ -23,18 +25,16 @@ export const UnfinishedUploadsBanner = ({
             action={
                 <>
                     <Button color="inherit" size="small" onClick={onResume}>
-                        Resume
+                        {t('actions.resume')}
                     </Button>
                     <Button color="inherit" size="small" onClick={onDiscard}>
-                        Discard
+                        {t('actions.discard')}
                     </Button>
                 </>
             }
         >
-            {uploads.length === 1
-                ? '1 upload did not finish.'
-                : `${uploads.length} uploads did not finish.`}
-            {needsReselect && ' Resuming will ask you to choose those files again.'}
+            {t('upload.unfinished', { count: uploads.length })}
+            {needsReselect && t('upload.reselect')}
             {message && ` ${message}`}
         </Alert>
     );

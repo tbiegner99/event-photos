@@ -47,6 +47,9 @@ export const PhotoGalleryController = ({
         pageSize: PHOTO_PAGE_SIZE
     });
     const loadDate = React.useRef(new Date());
+    // Only the newest list request may update the gallery; older ones are stale (a filter change,
+    // or a "load more" fired while the first page was still loading after a reload).
+    const latestRequest = React.useRef(0);
     const photosPoll = React.useRef<number | null>(null);
     const [hasMorePhotos, setHasMorePhotos] = React.useState(true);
     const [photos, setPhotos] = React.useState<LoadedItem<Photo[]>>(LoadedItem.unloaded());
@@ -68,12 +71,16 @@ export const PhotoGalleryController = ({
     }, [eventId, foldersEnabled]);
 
     const loadPhotos = async (pageInfo: PageInfo, filters: PhotoFilters, append: boolean) => {
-        setPhotos(LoadedItem.loading(photos.item || undefined));
+        const requestId = ++latestRequest.current;
+        setPhotos((current) => LoadedItem.loading(current.item || undefined));
         const loadedPhotos = await Services.events.loadEventPhotos(eventId, pageInfo, filters);
+        if (requestId !== latestRequest.current) {
+            return;
+        }
         setHasMorePhotos(loadedPhotos.hasMore);
-        setPhotos(
+        setPhotos((current) =>
             LoadedItem.loaded(
-                append ? [...(photos.item || []), ...loadedPhotos.data] : loadedPhotos.data
+                append ? [...(current.item || []), ...loadedPhotos.data] : loadedPhotos.data
             )
         );
         setTotal(loadedPhotos.total);
@@ -181,6 +188,10 @@ export const PhotoGalleryController = ({
                 onAuthorChange={setAuthor}
                 onFolderChange={setFolder}
                 onLoadMore={() => {
+                    // Wait for the current page; the first load can still be running after a reload
+                    if (!photos.isLoaded() || !hasMorePhotos) {
+                        return;
+                    }
                     const nextPageInfo = { pageSize: pageInfo.pageSize, page: pageInfo.page + 1 };
                     setPageInfo(nextPageInfo);
                     loadPhotos(

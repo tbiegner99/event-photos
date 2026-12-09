@@ -59,7 +59,7 @@ export const PhotoGallery = ({
         if (inView) {
             onLoadMore();
         }
-    }, [inView]);
+    }, [inView, photos.item?.length]);
 
     return (
         <FlexColumn
